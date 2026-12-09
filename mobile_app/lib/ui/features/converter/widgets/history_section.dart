@@ -71,11 +71,9 @@ class HistorySection extends StatelessWidget {
               ),
               itemBuilder: (BuildContext context, int index) {
                 final ConversionHistoryEntry entry = entries[index];
-                final String inputText =
-                    '${NumberFormatter.format(entry.inputValue)} ${entry.fromUnit.symbol}';
-                final String outputText =
-                    '${NumberFormatter.format(entry.outputValue)} ${entry.toUnit.symbol}';
-                final String conversionSummary = '$inputText = $outputText';
+                final String conversionSummary = _formatConversionSummary(
+                  entry,
+                );
                 return ListTile(
                   onTap: () => onEntryTapped(entry),
                   title: Text(
@@ -97,6 +95,14 @@ class HistorySection extends StatelessWidget {
           ),
       ],
     );
+  }
+
+  String _formatConversionSummary(ConversionHistoryEntry entry) {
+    final String inputText =
+        '${NumberFormatter.formatExact(entry.inputValue)} ${entry.fromUnit.symbol}';
+    final String outputText =
+        '${NumberFormatter.format(entry.outputValue)} ${entry.toUnit.symbol}';
+    return '$inputText = $outputText';
   }
 
   String _formatTimestamp(DateTime timestamp) {

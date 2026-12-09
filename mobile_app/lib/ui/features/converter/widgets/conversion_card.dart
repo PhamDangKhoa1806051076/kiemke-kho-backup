@@ -17,7 +17,8 @@ final class NumericInputFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    final String normalizedText = newValue.text.replaceAll(',', '.');
+    final String trimmedText = newValue.text.trim();
+    final String normalizedText = trimmedText.replaceAll(',', '.');
     final RegExp pattern = allowNegative ? _signedPattern : _unsignedPattern;
     if (!pattern.hasMatch(normalizedText)) {
       return oldValue;
@@ -25,7 +26,26 @@ final class NumericInputFormatter extends TextInputFormatter {
     if (normalizedText == newValue.text) {
       return newValue;
     }
-    return newValue.copyWith(text: normalizedText);
+    if (normalizedText.length == newValue.text.length) {
+      return newValue.copyWith(text: normalizedText);
+    }
+
+    final int leadingWhitespace =
+        newValue.text.length - newValue.text.trimLeft().length;
+    final int baseOffset = (newValue.selection.baseOffset - leadingWhitespace)
+        .clamp(0, normalizedText.length);
+    final int extentOffset =
+        (newValue.selection.extentOffset - leadingWhitespace).clamp(
+          0,
+          normalizedText.length,
+        );
+    return TextEditingValue(
+      text: normalizedText,
+      selection: TextSelection(
+        baseOffset: baseOffset,
+        extentOffset: extentOffset,
+      ),
+    );
   }
 }
 
