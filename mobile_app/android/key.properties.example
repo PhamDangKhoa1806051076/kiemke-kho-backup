@@ -1,0 +1,6 @@
+# Sao chep file nay thanh android/key.properties va dien thong tin keystore that.
+# TUYET DOI KHONG commit android/key.properties hoac file *.jks len Git.
+storePassword=THAY_BANG_MAT_KHAU_KEYSTORE_THAT
+keyPassword=THAY_BANG_MAT_KHAU_KEY_THAT
+keyAlias=upload
+storeFile=upload-keystore.jks
