@@ -1,9 +1,18 @@
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stocktaking_app/app.dart';
 import 'package:stocktaking_app/data/repositories/preferences_repository.dart';
 import 'package:stocktaking_app/domain/converters/converter_registry.dart';
+import 'package:stocktaking_app/domain/converters/length_units.dart';
+import 'package:stocktaking_app/domain/converters/mass_units.dart';
+import 'package:stocktaking_app/domain/converters/temperature_converter.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
+import 'package:stocktaking_app/domain/models/measurement_unit.dart';
+import 'package:stocktaking_app/domain/models/unit_category.dart';
+import 'package:stocktaking_app/ui/core/theme/app_theme.dart';
 import 'package:stocktaking_app/ui/core/theme/theme_view_model.dart';
 import 'package:stocktaking_app/ui/features/converter/view_models/converter_view_model.dart';
 
@@ -29,6 +38,26 @@ final class _FakePreferencesRepository
   }
 }
 
+double _relativeLuminance(Color color) {
+  double linearize(double channel) {
+    return channel <= 0.03928
+        ? channel / 12.92
+        : math.pow((channel + 0.055) / 1.055, 2.4).toDouble();
+  }
+
+  return 0.2126 * linearize(color.r) +
+      0.7152 * linearize(color.g) +
+      0.0722 * linearize(color.b);
+}
+
+double _wcagContrastRatio(Color first, Color second) {
+  final double l1 = _relativeLuminance(first);
+  final double l2 = _relativeLuminance(second);
+  final double lighter = math.max(l1, l2);
+  final double darker = math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 void main() {
   late _FakePreferencesRepository fakeRepo;
   late ConverterViewModel converterViewModel;
@@ -44,11 +73,27 @@ void main() {
     themeViewModel = ThemeViewModel(repository: fakeRepo);
   });
 
-  Widget buildApp() {
-    return QuickUnitConverterApp(
+  Widget buildApp({double textScale = 1.0}) {
+    final Widget app = QuickUnitConverterApp(
       converterViewModel: converterViewModel,
       themeViewModel: themeViewModel,
     );
+    if (textScale == 1.0) {
+      return app;
+    }
+    return MediaQuery(
+      data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+      child: app,
+    );
+  }
+
+  void setViewportSize(WidgetTester tester, Size logicalSize) {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = logicalSize;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
   }
 
   testWidgets('converts temperature live and swaps direction', (
@@ -89,7 +134,7 @@ void main() {
     expect(find.text('1000 g'), findsOneWidget);
   });
 
-  testWidgets('shows validation error for invalid and negative values', (
+  testWidgets('shows validation error with icon and hides save/copy actions', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(buildApp());
@@ -102,9 +147,17 @@ void main() {
 
     expect(find.byKey(const Key('conversion_error_text')), findsOneWidget);
     expect(find.textContaining('-273.15'), findsOneWidget);
+    expect(find.byIcon(Icons.error_outline_rounded), findsAtLeastNWidgets(1));
+    expect(find.byKey(const Key('copy_result_button')), findsNothing);
+    expect(find.byKey(const Key('save_history_button')), findsNothing);
+
+    final TextField textField = tester.widget<TextField>(
+      find.byKey(const Key('converter_input_field')),
+    );
+    expect(textField.decoration?.error, isNotNull);
   });
 
-  testWidgets('saves conversion to history and clears history', (
+  testWidgets('saves conversion to history with date/time and clears history', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(buildApp());
@@ -119,6 +172,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('100 °C = 212 °F'), findsOneWidget);
+    expect(find.text('Nhiệt độ • 08/12 16:15'), findsOneWidget);
 
     final Finder clearHistoryButton = find.byKey(
       const Key('clear_history_button'),
@@ -142,5 +196,405 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(themeViewModel.themeMode, ThemeMode.dark);
+  });
+
+  testWidgets('copies result to clipboard and shows 3s snackbar feedback', (
+    WidgetTester tester,
+  ) async {
+    String? copiedText;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (
+          MethodCall call,
+        ) async {
+          if (call.method == 'Clipboard.setData') {
+            final Map<Object?, Object?> args =
+                call.arguments as Map<Object?, Object?>;
+            copiedText = args['text'] as String?;
+          }
+          return null;
+        });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    await tester.pumpWidget(buildApp());
+    await tester.enterText(
+      find.byKey(const Key('converter_input_field')),
+      '100',
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('copy_result_button')));
+    await tester.pump();
+
+    expect(copiedText, '212 °F');
+    expect(find.text('Đã sao chép: 212 °F'), findsOneWidget);
+    final SnackBar snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
+    expect(snackBar.duration.inSeconds, greaterThanOrEqualTo(3));
+  });
+
+  testWidgets('clear button clears input while preserving text field focus', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp());
+
+    final Finder inputFinder = find.byKey(const Key('converter_input_field'));
+    await tester.tap(inputFinder);
+    await tester.pump();
+    await tester.enterText(inputFinder, '37');
+    await tester.pump();
+
+    expect(find.byKey(const Key('clear_input_button')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('clear_input_button')));
+    await tester.pump();
+
+    final TextField textField = tester.widget<TextField>(inputFinder);
+    expect(textField.controller?.text, isEmpty);
+    expect(textField.focusNode?.hasFocus, isTrue);
+    expect(find.byKey(const Key('conversion_result_text')), findsNothing);
+  });
+
+  testWidgets('keyboard Done action saves current conversion to history', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp());
+
+    final Finder inputFinder = find.byKey(const Key('converter_input_field'));
+    await tester.tap(inputFinder);
+    await tester.enterText(inputFinder, '25');
+    await tester.pump();
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.text('25 °C = 77 °F'), findsOneWidget);
+    expect(find.text('Đã lưu vào lịch sử'), findsOneWidget);
+  });
+
+  testWidgets('selects units via DropdownButtonFormField cleanly', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp());
+
+    expect(
+      find.byType(DropdownButtonFormField<MeasurementUnit>),
+      findsNWidgets(2),
+    );
+
+    await tester.tap(find.byKey(const Key('to_unit_dropdown')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Kelvin (K)').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('converter_input_field')), '0');
+    await tester.pump();
+
+    expect(find.text('273.15 K'), findsOneWidget);
+  });
+
+  testWidgets(
+    'deletes individual history item with distinct tooltip description',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(buildApp());
+
+      final Finder inputFinder = find.byKey(const Key('converter_input_field'));
+      await tester.enterText(inputFinder, '0');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('save_history_button')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(inputFinder, '100');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('save_history_button')));
+      await tester.pumpAndSettle();
+
+      final IconButton firstDelete = tester.widget<IconButton>(
+        find.byKey(const Key('delete_history_0')),
+      );
+      final IconButton secondDelete = tester.widget<IconButton>(
+        find.byKey(const Key('delete_history_1')),
+      );
+      expect(firstDelete.tooltip, 'Xóa mục 100 °C = 212 °F');
+      expect(secondDelete.tooltip, 'Xóa mục 0 °C = 32 °F');
+
+      final Finder firstDeleteFinder = find.byKey(
+        const Key('delete_history_0'),
+      );
+      await tester.ensureVisible(firstDeleteFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(firstDeleteFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.text('100 °C = 212 °F'), findsNothing);
+      expect(find.text('0 °C = 32 °F'), findsOneWidget);
+    },
+  );
+
+  testWidgets('restoring bottom history entry scrolls screen back to top', (
+    WidgetTester tester,
+  ) async {
+    setViewportSize(tester, const Size(360, 640));
+
+    final List<ConversionHistoryEntry> seededEntries =
+        List<ConversionHistoryEntry>.generate(
+          8,
+          (int index) => ConversionHistoryEntry(
+            category: UnitCategory.temperature,
+            inputValue: (index + 1) * 10.0,
+            fromUnit: TemperatureUnits.celsius,
+            outputValue: (index + 1) * 10.0 * 1.8 + 32,
+            toUnit: TemperatureUnits.fahrenheit,
+            timestamp: DateTime(2026, 12, 8, 16, index),
+            rawInput: '${(index + 1) * 10}',
+          ),
+        );
+    await fakeRepo.saveHistory(seededEntries);
+    await converterViewModel.initialize();
+
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+
+    final Finder scrollFinder = find.byKey(const Key('converter_scroll_view'));
+    final SingleChildScrollView scrollView = tester
+        .widget<SingleChildScrollView>(scrollFinder);
+    final ScrollController controller = scrollView.controller!;
+
+    final Finder bottomEntry = find.text('80 °C = 176 °F');
+    await tester.ensureVisible(bottomEntry);
+    await tester.pumpAndSettle();
+    expect(controller.offset, greaterThan(0));
+
+    await tester.tap(bottomEntry);
+    await tester.pumpAndSettle();
+
+    expect(controller.offset, 0.0);
+    expect(converterViewModel.rawInput, '80');
+    expect(find.text('176 °F'), findsOneWidget);
+  });
+
+  testWidgets('input formatter blocks invalid characters and limits length', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp());
+
+    final Finder inputFinder = find.byKey(const Key('converter_input_field'));
+
+    // Comma normalizes to dot in temperature mode.
+    await tester.enterText(inputFinder, '37,5');
+    await tester.pump();
+    expect(tester.widget<TextField>(inputFinder).controller?.text, '37.5');
+
+    // Scientific notation and letters are blocked (retains previous valid text).
+    await tester.enterText(inputFinder, '1e5');
+    await tester.pump();
+    expect(tester.widget<TextField>(inputFinder).controller?.text, '37.5');
+
+    // Enforces maxLength of 20 characters.
+    await tester.enterText(inputFinder, '1234567890123456789012345');
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(inputFinder).controller?.text.length,
+      lessThanOrEqualTo(20),
+    );
+
+    // Switching from negative temperature to mass clears negative input cleanly.
+    await tester.enterText(inputFinder, '-10');
+    await tester.pump();
+    await tester.tap(find.text('Khối lượng'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(inputFinder).controller?.text, isEmpty);
+
+    // Negative sign is blocked in mass category.
+    await tester.enterText(inputFinder, '-5');
+    await tester.pump();
+    expect(tester.widget<TextField>(inputFinder).controller?.text, isEmpty);
+  });
+
+  testWidgets(
+    'renders without overflow on narrow viewports and 1.5x text scale',
+    (WidgetTester tester) async {
+      final List<(Size, double)> viewports = <(Size, double)>[
+        (const Size(320, 640), 1.0),
+        (const Size(360, 740), 1.0),
+        (const Size(412, 892), 1.0),
+        (const Size(360, 740), 1.5),
+      ];
+
+      for (final (Size size, double scale) in viewports) {
+        setViewportSize(tester, size);
+        await tester.pumpWidget(buildApp(textScale: scale));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Khối lượng'), findsOneWidget);
+
+        await tester.tap(find.text('Khối lượng'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Kilogram (kg)'), findsOneWidget);
+
+        await tester.tap(find.text('Độ dài'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Centimet (cm)'), findsOneWidget);
+
+        await tester.enterText(
+          find.byKey(const Key('converter_input_field')),
+          '12.5',
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets(
+    'meets Android tap target, labeled tap target, semantics, and vi locale guidelines',
+    (WidgetTester tester) async {
+      setViewportSize(tester, const Size(412, 915));
+      final SemanticsHandle semanticsHandle = tester.ensureSemantics();
+      try {
+        await fakeRepo.saveHistory(<ConversionHistoryEntry>[
+          ConversionHistoryEntry(
+            category: UnitCategory.length,
+            inputValue: 1,
+            fromUnit: LengthUnits.meter,
+            outputValue: 100,
+            toUnit: LengthUnits.centimeter,
+            timestamp: DateTime(2026, 12, 8, 16, 15),
+            rawInput: '1',
+          ),
+          ConversionHistoryEntry(
+            category: UnitCategory.mass,
+            inputValue: 1,
+            fromUnit: MassUnits.kilogram,
+            outputValue: 1000,
+            toUnit: MassUnits.gram,
+            timestamp: DateTime(2026, 12, 8, 16, 10),
+            rawInput: '1',
+          ),
+        ]);
+        await converterViewModel.initialize();
+
+        await tester.pumpWidget(buildApp());
+        await tester.enterText(
+          find.byKey(const Key('converter_input_field')),
+          '37',
+        );
+        await tester.pumpAndSettle();
+
+        // Locale is Vietnamese ('vi').
+        final BuildContext screenContext = tester.element(
+          find.byKey(const Key('converter_input_field')),
+        );
+        expect(Localizations.localeOf(screenContext).languageCode, 'vi');
+
+        // Result widget is non-editable Text (not SelectableText) with liveRegion.
+        expect(find.byType(SelectableText), findsNothing);
+        expect(
+          tester.widget(find.byKey(const Key('conversion_result_text'))),
+          isA<Text>(),
+        );
+        expect(
+          tester
+              .getSemantics(find.byKey(const Key('conversion_result_text')))
+              .flagsCollection
+              .isLiveRegion,
+          isTrue,
+        );
+
+        // Section headers expose Semantics(header: true).
+        expect(
+          tester
+              .getSemantics(find.text('Mốc tham khảo nhanh'))
+              .flagsCollection
+              .isHeader,
+          isTrue,
+        );
+        expect(
+          tester
+              .getSemantics(find.text('Lịch sử gần đây'))
+              .flagsCollection
+              .isHeader,
+          isTrue,
+        );
+
+        // Verify Android tap target and labeled tap target guidelines on Temperature.
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+        // Verify error state also exposes liveRegion and meets tap target guidelines.
+        await tester.enterText(
+          find.byKey(const Key('converter_input_field')),
+          '-300',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .getSemantics(find.byKey(const Key('conversion_error_text')))
+              .flagsCollection
+              .isLiveRegion,
+          isTrue,
+        );
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+        // Verify on Length (includes short preset chips such as '1 m').
+        await tester.tap(find.text('Độ dài'));
+        await tester.pumpAndSettle();
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      } finally {
+        semanticsHandle.dispose();
+      }
+    },
+  );
+
+  test('AppTheme light and dark schemes satisfy WCAG contrast thresholds', () {
+    for (final ThemeData theme in <ThemeData>[
+      AppTheme.light(),
+      AppTheme.dark(),
+    ]) {
+      final ColorScheme scheme = theme.colorScheme;
+      final Color cardColor = theme.cardTheme.color!;
+      final Color inputFillColor = theme.inputDecorationTheme.fillColor!;
+      final Color inputBorderColor =
+          (theme.inputDecorationTheme.enabledBorder! as OutlineInputBorder)
+              .borderSide
+              .color;
+      final Color chipBgColor = theme.chipTheme.backgroundColor!;
+      final Color chipBorderColor = theme.chipTheme.side!.color;
+
+      // onSecondary on secondary must meet WCAG AA normal text (>= 4.5:1).
+      expect(
+        _wcagContrastRatio(scheme.onSecondary, scheme.secondary),
+        greaterThanOrEqualTo(4.5),
+      );
+
+      // Input fill must be visually separated from card background.
+      expect(inputFillColor, isNot(equals(cardColor)));
+
+      // Input border must meet WCAG UI component contrast (>= 3.0:1) against both fill and card.
+      expect(
+        _wcagContrastRatio(inputBorderColor, inputFillColor),
+        greaterThanOrEqualTo(3.0),
+      );
+      expect(
+        _wcagContrastRatio(inputBorderColor, cardColor),
+        greaterThanOrEqualTo(3.0),
+      );
+
+      // Chip border must meet WCAG UI component contrast (>= 3.0:1) against chip bg and surface.
+      expect(
+        _wcagContrastRatio(chipBorderColor, chipBgColor),
+        greaterThanOrEqualTo(3.0),
+      );
+      expect(
+        _wcagContrastRatio(chipBorderColor, scheme.surface),
+        greaterThanOrEqualTo(3.0),
+      );
+    }
   });
 }

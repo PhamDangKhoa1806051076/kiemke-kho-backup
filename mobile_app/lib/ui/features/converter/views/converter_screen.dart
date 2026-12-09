@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
 import 'package:stocktaking_app/domain/models/quick_preset.dart';
+import 'package:stocktaking_app/domain/models/unit_category.dart';
 import 'package:stocktaking_app/ui/core/theme/theme_view_model.dart';
 import 'package:stocktaking_app/ui/features/converter/view_models/converter_view_model.dart';
 import 'package:stocktaking_app/ui/features/converter/widgets/category_selector.dart';
@@ -27,17 +28,25 @@ class ConverterScreen extends StatefulWidget {
 
 class _ConverterScreenState extends State<ConverterScreen> {
   static const double _maxContentWidth = 600.0;
+  static const Duration _feedbackDuration = Duration(seconds: 3);
+  static const Duration _scrollToTopDuration = Duration(milliseconds: 300);
 
   late final TextEditingController _inputController;
+  late final FocusNode _inputFocusNode;
+  late final ScrollController _scrollController;
 
   @override
   void initState() {
     super.initState();
     _inputController = TextEditingController(text: widget.viewModel.rawInput);
+    _inputFocusNode = FocusNode();
+    _scrollController = ScrollController();
   }
 
   @override
   void dispose() {
+    _scrollController.dispose();
+    _inputFocusNode.dispose();
     _inputController.dispose();
     super.dispose();
   }
@@ -50,6 +59,29 @@ class _ConverterScreenState extends State<ConverterScreen> {
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
+  }
+
+  void _runSafely(
+    Future<void> Function() action, {
+    required String contextLabel,
+  }) {
+    unawaited(_executeSafely(action, contextLabel: contextLabel));
+  }
+
+  Future<void> _executeSafely(
+    Future<void> Function() action, {
+    required String contextLabel,
+  }) async {
+    try {
+      await action();
+    } catch (error, stackTrace) {
+      debugPrint('ConverterScreen.$contextLabel failed: $error\n$stackTrace');
+    }
+  }
+
+  void _handleCategorySelected(UnitCategory category) {
+    widget.viewModel.selectCategory(category);
+    _syncController(widget.viewModel.rawInput);
   }
 
   Future<void> _handleCopyResult() async {
@@ -80,11 +112,27 @@ class _ConverterScreenState extends State<ConverterScreen> {
   void _handleClearInput() {
     widget.viewModel.clearInput();
     _syncController('');
+    _inputFocusNode.requestFocus();
   }
 
   void _handleRestoreHistory(ConversionHistoryEntry entry) {
     widget.viewModel.restoreHistoryEntry(entry);
     _syncController(widget.viewModel.rawInput);
+    _scrollToTop();
+  }
+
+  void _scrollToTop() {
+    if (!_scrollController.hasClients || _scrollController.offset <= 0) {
+      return;
+    }
+    _runSafely(
+      () => _scrollController.animateTo(
+        0,
+        duration: _scrollToTopDuration,
+        curve: Curves.easeOutCubic,
+      ),
+      contextLabel: 'scrollToTop',
+    );
   }
 
   void _showFeedback(String message) {
@@ -94,7 +142,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
         SnackBar(
           content: Text(message),
           behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
+          duration: _feedbackDuration,
         ),
       );
   }
@@ -113,9 +161,10 @@ class _ConverterScreenState extends State<ConverterScreen> {
             tooltip: isDark
                 ? 'Chuyển sang giao diện sáng'
                 : 'Chuyển sang giao diện tối',
-            onPressed: () {
-              unawaited(widget.themeViewModel.toggleTheme(brightness));
-            },
+            onPressed: () => _runSafely(
+              () => widget.themeViewModel.toggleTheme(brightness),
+              contextLabel: 'toggleTheme',
+            ),
             icon: Icon(
               isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
             ),
@@ -132,6 +181,8 @@ class _ConverterScreenState extends State<ConverterScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: _maxContentWidth),
                 child: SingleChildScrollView(
+                  key: const Key('converter_scroll_view'),
+                  controller: _scrollController,
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -139,11 +190,12 @@ class _ConverterScreenState extends State<ConverterScreen> {
                       CategorySelector(
                         categories: vm.categories,
                         selected: vm.selectedCategory,
-                        onSelected: vm.selectCategory,
+                        onSelected: _handleCategorySelected,
                       ),
                       const SizedBox(height: 16),
                       ConversionCard(
                         inputController: _inputController,
+                        inputFocusNode: _inputFocusNode,
                         units: vm.availableUnits,
                         fromUnit: vm.fromUnit,
                         toUnit: vm.toUnit,
@@ -152,13 +204,22 @@ class _ConverterScreenState extends State<ConverterScreen> {
                         formattedOutput: vm.formattedOutput,
                         errorMessage: vm.errorMessage,
                         onInputChanged: vm.updateInput,
-                        onInputSubmitted: () => unawaited(_handleSaveHistory()),
+                        onInputSubmitted: () => _runSafely(
+                          _handleSaveHistory,
+                          contextLabel: 'submitSaveHistory',
+                        ),
                         onClearPressed: _handleClearInput,
                         onFromUnitChanged: vm.selectFromUnit,
                         onToUnitChanged: vm.selectToUnit,
                         onSwapPressed: vm.swapUnits,
-                        onCopyPressed: () => unawaited(_handleCopyResult()),
-                        onSavePressed: () => unawaited(_handleSaveHistory()),
+                        onCopyPressed: () => _runSafely(
+                          _handleCopyResult,
+                          contextLabel: 'copyResult',
+                        ),
+                        onSavePressed: () => _runSafely(
+                          _handleSaveHistory,
+                          contextLabel: 'saveHistory',
+                        ),
                       ),
                       const SizedBox(height: 20),
                       QuickPresetsSection(
@@ -169,9 +230,14 @@ class _ConverterScreenState extends State<ConverterScreen> {
                       HistorySection(
                         entries: vm.history,
                         onEntryTapped: _handleRestoreHistory,
-                        onDeleteAt: (int index) =>
-                            unawaited(vm.removeHistoryAt(index)),
-                        onClearAll: () => unawaited(vm.clearHistory()),
+                        onDeleteAt: (int index) => _runSafely(
+                          () => vm.removeHistoryAt(index),
+                          contextLabel: 'removeHistoryAt',
+                        ),
+                        onClearAll: () => _runSafely(
+                          vm.clearHistory,
+                          contextLabel: 'clearHistory',
+                        ),
                       ),
                     ],
                   ),
