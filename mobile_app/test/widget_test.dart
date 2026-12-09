@@ -73,26 +73,25 @@ void main() {
     themeViewModel = ThemeViewModel(repository: fakeRepo);
   });
 
-  Widget buildApp({double textScale = 1.0}) {
-    final Widget app = QuickUnitConverterApp(
+  Widget buildApp() {
+    return QuickUnitConverterApp(
       converterViewModel: converterViewModel,
       themeViewModel: themeViewModel,
     );
-    if (textScale == 1.0) {
-      return app;
-    }
-    return MediaQuery(
-      data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
-      child: app,
-    );
   }
 
-  void setViewportSize(WidgetTester tester, Size logicalSize) {
+  void setViewportSize(
+    WidgetTester tester,
+    Size logicalSize, {
+    double textScale = 1.0,
+  }) {
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = logicalSize;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
     });
   }
 
@@ -386,10 +385,19 @@ void main() {
     await tester.pump();
     expect(tester.widget<TextField>(inputFinder).controller?.text, '37.5');
 
-    // Scientific notation and letters are blocked (retains previous valid text).
+    // Leading/trailing whitespace on paste is trimmed and normalized cleanly.
+    await tester.enterText(inputFinder, '  -40,5  ');
+    await tester.pump();
+    expect(tester.widget<TextField>(inputFinder).controller?.text, '-40.5');
+
+    // Scientific notation, internal spaces, and letters are blocked.
     await tester.enterText(inputFinder, '1e5');
     await tester.pump();
-    expect(tester.widget<TextField>(inputFinder).controller?.text, '37.5');
+    expect(tester.widget<TextField>(inputFinder).controller?.text, '-40.5');
+
+    await tester.enterText(inputFinder, '12 3');
+    await tester.pump();
+    expect(tester.widget<TextField>(inputFinder).controller?.text, '-40.5');
 
     // Enforces maxLength of 20 characters.
     await tester.enterText(inputFinder, '1234567890123456789012345');
@@ -413,19 +421,103 @@ void main() {
   });
 
   testWidgets(
+    'displays and restores high-precision mass history entries without rounding loss',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(buildApp());
+
+      await tester.tap(find.text('Khối lượng'));
+      await tester.pumpAndSettle();
+
+      final Finder inputFinder = find.byKey(const Key('converter_input_field'));
+      final Finder saveButtonFinder = find.byKey(
+        const Key('save_history_button'),
+      );
+
+      // Save 1.23456 kg -> 1234.56 g and verify exact display & tooltip.
+      await tester.enterText(inputFinder, '1.23456');
+      await tester.pump();
+      expect(find.text('1234.56 g'), findsOneWidget);
+
+      await tester.tap(saveButtonFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.text('1.23456 kg = 1234.56 g'), findsOneWidget);
+      final IconButton firstDelete = tester.widget<IconButton>(
+        find.byKey(const Key('delete_history_0')),
+      );
+      expect(firstDelete.tooltip, 'Xóa mục 1.23456 kg = 1234.56 g');
+
+      // Save 0.00001 kg -> 0.01 g and verify exact display & tooltip.
+      await tester.enterText(inputFinder, '0.00001');
+      await tester.pump();
+      expect(find.text('0.01 g'), findsOneWidget);
+
+      await tester.tap(saveButtonFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.text('0.00001 kg = 0.01 g'), findsOneWidget);
+      final IconButton latestDelete = tester.widget<IconButton>(
+        find.byKey(const Key('delete_history_0')),
+      );
+      expect(latestDelete.tooltip, 'Xóa mục 0.00001 kg = 0.01 g');
+
+      // Restore 1.23456 kg entry and verify exact input and output.
+      final Finder entryOne = find.text('1.23456 kg = 1234.56 g');
+      await tester.ensureVisible(entryOne);
+      await tester.pumpAndSettle();
+      await tester.tap(entryOne);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<TextField>(inputFinder).controller?.text, '1.23456');
+      expect(find.text('1234.56 g'), findsOneWidget);
+
+      // Restore 0.00001 kg entry and verify exact input and output.
+      final Finder entryTwo = find.text('0.00001 kg = 0.01 g');
+      await tester.ensureVisible(entryTwo);
+      await tester.pumpAndSettle();
+      await tester.tap(entryTwo);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<TextField>(inputFinder).controller?.text, '0.00001');
+      expect(find.text('0.01 g'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'renders without overflow on narrow viewports and 1.5x text scale',
     (WidgetTester tester) async {
       final List<(Size, double)> viewports = <(Size, double)>[
         (const Size(320, 640), 1.0),
         (const Size(360, 740), 1.0),
         (const Size(412, 892), 1.0),
+        (const Size(320, 640), 1.5),
         (const Size(360, 740), 1.5),
+        (const Size(412, 892), 1.5),
       ];
 
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+      });
+
       for (final (Size size, double scale) in viewports) {
-        setViewportSize(tester, size);
-        await tester.pumpWidget(buildApp(textScale: scale));
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = size;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(buildApp());
         await tester.pumpAndSettle();
+
+        final BuildContext context = tester.element(
+          find.byKey(const Key('converter_input_field')),
+        );
+        expect(MediaQuery.sizeOf(context), size);
+        expect(
+          MediaQuery.textScalerOf(context).scale(14),
+          closeTo(14 * scale, 0.01),
+        );
 
         expect(tester.takeException(), isNull);
         expect(find.text('Khối lượng'), findsOneWidget);
@@ -440,10 +532,12 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('Centimet (cm)'), findsOneWidget);
 
-        await tester.enterText(
-          find.byKey(const Key('converter_input_field')),
-          '12.5',
+        final Finder inputFinder = find.byKey(
+          const Key('converter_input_field'),
         );
+        await tester.ensureVisible(inputFinder);
+        await tester.pumpAndSettle();
+        await tester.enterText(inputFinder, '12.5');
         await tester.pump();
         expect(tester.takeException(), isNull);
       }
