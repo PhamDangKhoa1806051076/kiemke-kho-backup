@@ -12,14 +12,20 @@ import 'package:stocktaking_app/domain/converters/temperature_converter.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
 import 'package:stocktaking_app/domain/models/measurement_unit.dart';
 import 'package:stocktaking_app/domain/models/unit_category.dart';
+import 'package:stocktaking_app/ui/core/l10n/app_language.dart';
+import 'package:stocktaking_app/ui/core/l10n/locale_view_model.dart';
 import 'package:stocktaking_app/ui/core/theme/app_theme.dart';
 import 'package:stocktaking_app/ui/core/theme/theme_view_model.dart';
 import 'package:stocktaking_app/ui/features/converter/view_models/converter_view_model.dart';
 
 final class _FakePreferencesRepository
-    implements ConversionHistoryRepository, ThemePreferenceRepository {
+    implements
+        ConversionHistoryRepository,
+        ThemePreferenceRepository,
+        LocalePreferenceRepository {
   List<ConversionHistoryEntry> _history = const <ConversionHistoryEntry>[];
   bool? _isDarkMode;
+  String? _languageCode;
 
   @override
   Future<List<ConversionHistoryEntry>> loadHistory() async => _history;
@@ -35,6 +41,14 @@ final class _FakePreferencesRepository
   @override
   Future<void> saveIsDarkMode(bool isDarkMode) async {
     _isDarkMode = isDarkMode;
+  }
+
+  @override
+  Future<String?> loadLanguageCode() async => _languageCode;
+
+  @override
+  Future<void> saveLanguageCode(String languageCode) async {
+    _languageCode = languageCode;
   }
 }
 
@@ -62,6 +76,7 @@ void main() {
   late _FakePreferencesRepository fakeRepo;
   late ConverterViewModel converterViewModel;
   late ThemeViewModel themeViewModel;
+  late LocaleViewModel localeViewModel;
 
   setUp(() {
     fakeRepo = _FakePreferencesRepository();
@@ -71,12 +86,14 @@ void main() {
       clock: () => DateTime(2026, 12, 8, 16, 15),
     );
     themeViewModel = ThemeViewModel(repository: fakeRepo);
+    localeViewModel = LocaleViewModel(repository: fakeRepo);
   });
 
   Widget buildApp() {
     return QuickUnitConverterApp(
       converterViewModel: converterViewModel,
       themeViewModel: themeViewModel,
+      localeViewModel: localeViewModel,
     );
   }
 
@@ -691,4 +708,118 @@ void main() {
       );
     }
   });
+
+  testWidgets(
+    'switches seamlessly between Vietnamese and English across all sections',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(buildApp());
+
+      expect(find.text('Đổi Đơn Vị Nhanh'), findsOneWidget);
+      expect(localeViewModel.language, AppLanguage.vietnamese);
+
+      // Switch to English from the AppBar language menu.
+      await tester.tap(find.byKey(const Key('change_language_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('language_option_en')));
+      await tester.pumpAndSettle();
+
+      final BuildContext enContext = tester.element(
+        find.byKey(const Key('converter_input_field')),
+      );
+      expect(Localizations.localeOf(enContext).languageCode, 'en');
+      expect(localeViewModel.language, AppLanguage.english);
+      expect(await fakeRepo.loadLanguageCode(), 'en');
+
+      expect(find.text('Quick Unit Converter'), findsOneWidget);
+      expect(find.text('Temperature'), findsOneWidget);
+      expect(find.text('Mass'), findsOneWidget);
+      expect(find.text('Length'), findsOneWidget);
+      expect(find.text('Freezing (0 °C)'), findsOneWidget);
+      expect(find.text('Quick presets'), findsOneWidget);
+      expect(find.text('Recent history'), findsOneWidget);
+
+      // Validation error renders in English.
+      await tester.enterText(
+        find.byKey(const Key('converter_input_field')),
+        '-300',
+      );
+      await tester.pump();
+      expect(
+        find.text('Temperature cannot be below -273.15 °C (absolute zero)'),
+        findsOneWidget,
+      );
+
+      // Switch to Mass, convert 1 g -> metric ton, and save to history.
+      await tester.tap(find.text('Mass'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('from_unit_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gram (g)').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('to_unit_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Metric ton (t)').last);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('converter_input_field')),
+        '1',
+      );
+      await tester.pump();
+      expect(find.text('0.000001 t'), findsOneWidget);
+      expect(find.text('Formula: 1 t = 1000000 g'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('save_history_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Saved to history'), findsOneWidget);
+      expect(find.text('1 g = 0.000001 t'), findsOneWidget);
+      expect(find.text('Mass • 08/12 16:15'), findsOneWidget);
+
+      // Switch back to Vietnamese and verify live localized re-render.
+      await tester.tap(find.byKey(const Key('change_language_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('language_option_vi')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Đổi Đơn Vị Nhanh'), findsOneWidget);
+      expect(find.text('0.000001 tấn'), findsOneWidget);
+      expect(find.text('Công thức: 1 tấn = 1000000 g'), findsOneWidget);
+      expect(find.text('1 g = 0.000001 tấn'), findsOneWidget);
+      expect(find.text('Khối lượng • 08/12 16:15'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'English locale renders cleanly on 320px at 1.5x scale and meets a11y guidelines',
+    (WidgetTester tester) async {
+      await localeViewModel.selectLanguage(AppLanguage.english);
+      setViewportSize(tester, const Size(320, 640), textScale: 1.5);
+
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Quick Unit Converter'), findsOneWidget);
+
+      await tester.tap(find.text('Mass'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Length'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // Verify a11y tap target & label guidelines on standard phone viewport.
+      tester.view.physicalSize = const Size(412, 915);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.0;
+      await tester.pumpAndSettle();
+
+      final SemanticsHandle semanticsHandle = tester.ensureSemantics();
+      try {
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      } finally {
+        semanticsHandle.dispose();
+      }
+    },
+  );
 }

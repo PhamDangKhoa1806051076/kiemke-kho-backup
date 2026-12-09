@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
-import 'package:stocktaking_app/domain/services/number_formatter.dart';
+import 'package:stocktaking_app/l10n/generated/app_localizations.dart';
+import 'package:stocktaking_app/ui/core/l10n/converter_localizer.dart';
 
 class HistorySection extends StatelessWidget {
   const HistorySection({
@@ -20,6 +21,8 @@ class HistorySection extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final ConverterLocalizer localizer = ConverterLocalizer.of(context);
+    final AppLocalizations l10n = localizer.l10n;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -30,7 +33,7 @@ class HistorySection extends StatelessWidget {
               child: Semantics(
                 header: true,
                 child: Text(
-                  'Lịch sử gần đây',
+                  l10n.recentHistoryHeader,
                   style: textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -41,7 +44,7 @@ class HistorySection extends StatelessWidget {
               TextButton(
                 key: const Key('clear_history_button'),
                 onPressed: onClearAll,
-                child: const Text('Xóa tất cả'),
+                child: Text(l10n.clearAllButton),
               ),
           ],
         ),
@@ -51,7 +54,7 @@ class HistorySection extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'Chưa có lịch sử. Nhấn biểu tượng lưu (hoặc Done trên bàn phím) để lưu phép chuyển đổi.',
+                l10n.emptyHistoryMessage,
                 style: textTheme.bodyMedium?.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
@@ -71,7 +74,7 @@ class HistorySection extends StatelessWidget {
               ),
               itemBuilder: (BuildContext context, int index) {
                 final ConversionHistoryEntry entry = entries[index];
-                final String conversionSummary = _formatConversionSummary(
+                final String conversionSummary = localizer.formatHistorySummary(
                   entry,
                 );
                 return ListTile(
@@ -81,11 +84,11 @@ class HistorySection extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
-                    '${entry.category.label} • ${_formatTimestamp(entry.timestamp)}',
+                    '${localizer.categoryLabel(entry.category)} • ${_formatTimestamp(entry.timestamp)}',
                   ),
                   trailing: IconButton(
                     key: Key('delete_history_$index'),
-                    tooltip: 'Xóa mục $conversionSummary',
+                    tooltip: l10n.deleteHistoryItemTooltip(conversionSummary),
                     onPressed: () => onDeleteAt(index),
                     icon: const Icon(Icons.close_rounded, size: 18),
                   ),
@@ -95,14 +98,6 @@ class HistorySection extends StatelessWidget {
           ),
       ],
     );
-  }
-
-  String _formatConversionSummary(ConversionHistoryEntry entry) {
-    final String inputText =
-        '${NumberFormatter.formatExact(entry.inputValue)} ${entry.fromUnit.symbol}';
-    final String outputText =
-        '${NumberFormatter.format(entry.outputValue)} ${entry.toUnit.symbol}';
-    return '$inputText = $outputText';
   }
 
   String _formatTimestamp(DateTime timestamp) {

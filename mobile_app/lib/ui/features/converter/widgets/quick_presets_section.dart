@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:stocktaking_app/domain/models/quick_preset.dart';
-import 'package:stocktaking_app/domain/services/number_formatter.dart';
+import 'package:stocktaking_app/ui/core/l10n/converter_localizer.dart';
 
 class QuickPresetsSection extends StatelessWidget {
   const QuickPresetsSection({
@@ -20,13 +20,15 @@ class QuickPresetsSection extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final ConverterLocalizer localizer = ConverterLocalizer.of(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Semantics(
           header: true,
           child: Text(
-            'Mốc tham khảo nhanh',
+            localizer.l10n.quickPresetsHeader,
             style: Theme.of(context).textTheme.titleSmall
                 ?.copyWith(fontWeight: FontWeight.w600),
           ),
@@ -44,7 +46,7 @@ class QuickPresetsSection extends StatelessWidget {
                   ),
                   child: ActionChip(
                     materialTapTargetSize: MaterialTapTargetSize.padded,
-                    label: Text(_chipLabel(preset)),
+                    label: Text(localizer.presetChipLabel(preset)),
                     onPressed: () => onPresetSelected(preset),
                   ),
                 ),
@@ -53,14 +55,5 @@ class QuickPresetsSection extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  String _chipLabel(QuickPreset preset) {
-    final String valueText =
-        '${NumberFormatter.format(preset.value)} ${preset.unit.symbol}';
-    if (preset.label == valueText) {
-      return valueText;
-    }
-    return '${preset.label} ($valueText)';
   }
 }

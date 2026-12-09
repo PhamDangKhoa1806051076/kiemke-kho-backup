@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stocktaking_app/domain/models/measurement_unit.dart';
+import 'package:stocktaking_app/l10n/generated/app_localizations.dart';
+import 'package:stocktaking_app/ui/core/l10n/converter_localizer.dart';
 import 'package:stocktaking_app/ui/core/theme/app_theme.dart';
 
 /// Enforces clean decimal numeric input and blocks scientific notation/noise.
@@ -103,6 +105,8 @@ class ConversionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
+    final ConverterLocalizer localizer = ConverterLocalizer.of(context);
+    final AppLocalizations l10n = localizer.l10n;
     final bool hasError = errorMessage != null;
 
     return Card(
@@ -115,6 +119,7 @@ class ConversionCard extends StatelessWidget {
               units: units,
               fromUnit: fromUnit,
               toUnit: toUnit,
+              localizer: localizer,
               onFromUnitChanged: onFromUnitChanged,
               onToUnitChanged: onToUnitChanged,
               onSwapPressed: onSwapPressed,
@@ -139,9 +144,9 @@ class ConversionCard extends StatelessWidget {
               ),
               style: Theme.of(context).textTheme.titleLarge,
               decoration: InputDecoration(
-                labelText: 'Nhập giá trị (${fromUnit.name})',
-                hintText: 'Ví dụ: 37',
-                suffixText: fromUnit.symbol,
+                labelText: l10n.inputValueLabel(localizer.unitName(fromUnit)),
+                hintText: l10n.inputValueHint,
+                suffixText: localizer.unitSymbol(fromUnit),
                 error: hasError
                     ? _InputErrorBanner(message: errorMessage!)
                     : null,
@@ -149,7 +154,7 @@ class ConversionCard extends StatelessWidget {
                     ? null
                     : IconButton(
                         key: const Key('clear_input_button'),
-                        tooltip: 'Xóa giá trị',
+                        tooltip: l10n.clearValueTooltip,
                         onPressed: onClearPressed,
                         icon: const Icon(Icons.clear_rounded),
                       ),
@@ -157,7 +162,8 @@ class ConversionCard extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             _ResultDisplayBox(
-              toUnit: toUnit,
+              toUnitName: localizer.unitName(toUnit),
+              l10n: l10n,
               formattedOutput: formattedOutput,
               hasError: hasError,
               onCopyPressed: onCopyPressed,
@@ -174,7 +180,7 @@ class ConversionCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Công thức: $formula',
+                    l10n.formulaLabel(formula),
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: colors.onSurfaceVariant),
                   ),
@@ -233,6 +239,7 @@ class _UnitPickerSection extends StatelessWidget {
     required this.units,
     required this.fromUnit,
     required this.toUnit,
+    required this.localizer,
     required this.onFromUnitChanged,
     required this.onToUnitChanged,
     required this.onSwapPressed,
@@ -244,6 +251,7 @@ class _UnitPickerSection extends StatelessWidget {
   final List<MeasurementUnit> units;
   final MeasurementUnit fromUnit;
   final MeasurementUnit toUnit;
+  final ConverterLocalizer localizer;
   final ValueChanged<MeasurementUnit> onFromUnitChanged;
   final ValueChanged<MeasurementUnit> onToUnitChanged;
   final VoidCallback onSwapPressed;
@@ -251,6 +259,7 @@ class _UnitPickerSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
+    final AppLocalizations l10n = localizer.l10n;
     final double textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
 
     return LayoutBuilder(
@@ -261,21 +270,23 @@ class _UnitPickerSection extends StatelessWidget {
 
         final Widget fromDropdown = _UnitDropdown(
           dropdownKey: const Key('from_unit_dropdown'),
-          label: 'Từ đơn vị',
+          label: l10n.fromUnitLabel,
           value: fromUnit,
           units: units,
+          localizer: localizer,
           onChanged: onFromUnitChanged,
         );
         final Widget toDropdown = _UnitDropdown(
           dropdownKey: const Key('to_unit_dropdown'),
-          label: 'Sang đơn vị',
+          label: l10n.toUnitLabel,
           value: toUnit,
           units: units,
+          localizer: localizer,
           onChanged: onToUnitChanged,
         );
         final Widget swapButton = IconButton.filledTonal(
           key: const Key('swap_units_button'),
-          tooltip: 'Đảo chiều đơn vị',
+          tooltip: l10n.swapUnitsTooltip,
           onPressed: onSwapPressed,
           style: IconButton.styleFrom(
             backgroundColor: colors.secondaryContainer,
@@ -332,6 +343,7 @@ class _UnitDropdown extends StatelessWidget {
     required this.label,
     required this.value,
     required this.units,
+    required this.localizer,
     required this.onChanged,
   });
 
@@ -339,6 +351,7 @@ class _UnitDropdown extends StatelessWidget {
   final String label;
   final MeasurementUnit value;
   final List<MeasurementUnit> units;
+  final ConverterLocalizer localizer;
   final ValueChanged<MeasurementUnit> onChanged;
 
   @override
@@ -360,7 +373,7 @@ class _UnitDropdown extends StatelessWidget {
             (MeasurementUnit unit) => DropdownMenuItem<MeasurementUnit>(
               value: unit,
               child: Text(
-                '${unit.name} (${unit.symbol})',
+                localizer.unitDisplayLabel(unit),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -378,14 +391,16 @@ class _UnitDropdown extends StatelessWidget {
 
 class _ResultDisplayBox extends StatelessWidget {
   const _ResultDisplayBox({
-    required this.toUnit,
+    required this.toUnitName,
+    required this.l10n,
     required this.formattedOutput,
     required this.hasError,
     required this.onCopyPressed,
     required this.onSavePressed,
   });
 
-  final MeasurementUnit toUnit;
+  final String toUnitName;
+  final AppLocalizations l10n;
   final String? formattedOutput;
   final bool hasError;
   final VoidCallback onCopyPressed;
@@ -446,7 +461,7 @@ class _ResultDisplayBox extends StatelessWidget {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                'Giá trị chưa hợp lệ',
+                l10n.invalidValueTitle,
                 style: textTheme.labelMedium?.copyWith(
                   color: foregroundColor,
                   fontWeight: FontWeight.w600,
@@ -457,7 +472,7 @@ class _ResultDisplayBox extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'Vui lòng kiểm tra lại giá trị ở ô nhập phía trên.',
+          l10n.invalidValueHint,
           style: textTheme.bodyMedium?.copyWith(color: foregroundColor),
         ),
       ],
@@ -478,7 +493,7 @@ class _ResultDisplayBox extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Kết quả (${toUnit.name})',
+                  l10n.resultLabel(toUnitName),
                   style: textTheme.labelMedium?.copyWith(
                     color: foregroundColor,
                   ),
@@ -498,14 +513,14 @@ class _ResultDisplayBox extends StatelessWidget {
         ),
         IconButton(
           key: const Key('copy_result_button'),
-          tooltip: 'Sao chép kết quả',
+          tooltip: l10n.copyResultTooltip,
           onPressed: onCopyPressed,
           color: foregroundColor,
           icon: const Icon(Icons.copy_rounded),
         ),
         IconButton(
           key: const Key('save_history_button'),
-          tooltip: 'Lưu vào lịch sử',
+          tooltip: l10n.saveHistoryTooltip,
           onPressed: onSavePressed,
           color: foregroundColor,
           icon: const Icon(Icons.bookmark_add_outlined),
@@ -522,12 +537,12 @@ class _ResultDisplayBox extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          'Kết quả (${toUnit.name})',
+          l10n.resultLabel(toUnitName),
           style: textTheme.labelMedium?.copyWith(color: foregroundColor),
         ),
         const SizedBox(height: 6),
         Text(
-          'Nhập giá trị ở trên để xem kết quả ngay',
+          l10n.emptyResultPrompt,
           style: textTheme.bodyMedium?.copyWith(
             color: foregroundColor.withValues(alpha: 0.85),
           ),

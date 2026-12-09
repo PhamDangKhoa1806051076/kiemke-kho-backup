@@ -19,10 +19,20 @@ abstract interface class ThemePreferenceRepository {
   Future<void> saveIsDarkMode(bool isDarkMode);
 }
 
+abstract interface class LocalePreferenceRepository {
+  Future<String?> loadLanguageCode();
+
+  Future<void> saveLanguageCode(String languageCode);
+}
+
 final class InMemoryPreferencesRepository
-    implements ConversionHistoryRepository, ThemePreferenceRepository {
+    implements
+        ConversionHistoryRepository,
+        ThemePreferenceRepository,
+        LocalePreferenceRepository {
   List<ConversionHistoryEntry> _history = const <ConversionHistoryEntry>[];
   bool? _isDarkMode;
+  String? _languageCode;
 
   @override
   Future<List<ConversionHistoryEntry>> loadHistory() async => _history;
@@ -43,10 +53,21 @@ final class InMemoryPreferencesRepository
   Future<void> saveIsDarkMode(bool isDarkMode) async {
     _isDarkMode = isDarkMode;
   }
+
+  @override
+  Future<String?> loadLanguageCode() async => _languageCode;
+
+  @override
+  Future<void> saveLanguageCode(String languageCode) async {
+    _languageCode = languageCode;
+  }
 }
 
 final class SharedPreferencesRepository
-    implements ConversionHistoryRepository, ThemePreferenceRepository {
+    implements
+        ConversionHistoryRepository,
+        ThemePreferenceRepository,
+        LocalePreferenceRepository {
   SharedPreferencesRepository({
     required this._preferences,
     required this._registry,
@@ -54,6 +75,7 @@ final class SharedPreferencesRepository
 
   static const String _historyKey = 'conversion_history_v1';
   static const String _darkModeKey = 'is_dark_mode_v1';
+  static const String _languageCodeKey = 'app_language_code_v1';
   static const int maxHistoryItems = 10;
 
   final SharedPreferences _preferences;
@@ -129,6 +151,29 @@ final class SharedPreferencesRepository
       await _preferences.setBool(_darkModeKey, isDarkMode);
     } catch (error, stackTrace) {
       _logStorageError('saveIsDarkMode', error, stackTrace);
+    }
+  }
+
+  @override
+  Future<String?> loadLanguageCode() async {
+    try {
+      final Object? rawValue = _preferences.get(_languageCodeKey);
+      if (rawValue is String && rawValue.trim().isNotEmpty) {
+        return rawValue.trim();
+      }
+      return null;
+    } catch (error, stackTrace) {
+      _logStorageError('loadLanguageCode', error, stackTrace);
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveLanguageCode(String languageCode) async {
+    try {
+      await _preferences.setString(_languageCodeKey, languageCode);
+    } catch (error, stackTrace) {
+      _logStorageError('saveLanguageCode', error, stackTrace);
     }
   }
 
