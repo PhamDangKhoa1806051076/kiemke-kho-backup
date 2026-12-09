@@ -9,22 +9,21 @@ import 'package:stocktaking_app/ui/features/converter/view_models/converter_view
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final SharedPreferences preferences = await SharedPreferences.getInstance();
   final ConverterRegistry registry = ConverterRegistry.standard();
-  final SharedPreferencesRepository repository = SharedPreferencesRepository(
-    preferences: preferences,
-    registry: registry,
-  );
+  final ({ConversionHistoryRepository history, ThemePreferenceRepository theme})
+  repositories = await _createRepositories(registry);
 
-  final ThemeViewModel themeViewModel = ThemeViewModel(repository: repository);
+  final ThemeViewModel themeViewModel = ThemeViewModel(
+    repository: repositories.theme,
+  );
   final ConverterViewModel converterViewModel = ConverterViewModel(
     registry: registry,
-    historyRepository: repository,
+    historyRepository: repositories.history,
   );
 
   await Future.wait<void>(<Future<void>>[
-    themeViewModel.initialize(),
-    converterViewModel.initialize(),
+    _runSafely('themeViewModel.initialize', themeViewModel.initialize),
+    _runSafely('converterViewModel.initialize', converterViewModel.initialize),
   ]);
 
   runApp(
@@ -33,4 +32,32 @@ Future<void> main() async {
       themeViewModel: themeViewModel,
     ),
   );
+}
+
+Future<({ConversionHistoryRepository history, ThemePreferenceRepository theme})>
+_createRepositories(ConverterRegistry registry) async {
+  try {
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    final SharedPreferencesRepository repository = SharedPreferencesRepository(
+      preferences: preferences,
+      registry: registry,
+    );
+    return (history: repository, theme: repository);
+  } catch (error, stackTrace) {
+    debugPrint('Failed to initialize SharedPreferences: $error\n$stackTrace');
+    final InMemoryPreferencesRepository fallback =
+        InMemoryPreferencesRepository();
+    return (history: fallback, theme: fallback);
+  }
+}
+
+Future<void> _runSafely(
+  String operationName,
+  Future<void> Function() action,
+) async {
+  try {
+    await action();
+  } catch (error, stackTrace) {
+    debugPrint('Failed during $operationName: $error\n$stackTrace');
+  }
 }

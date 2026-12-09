@@ -107,6 +107,40 @@ void main() {
         (belowK as ConversionFailure).errorType,
         ConversionErrorType.belowAbsoluteZero,
       );
+
+      final ConversionOutcome tinyNegativeK = converter.convert(
+        value: -5e-10,
+        from: TemperatureUnits.kelvin,
+        to: TemperatureUnits.celsius,
+      );
+      expect(tinyNegativeK, isA<ConversionFailure>());
+      expect(
+        (tinyNegativeK as ConversionFailure).errorType,
+        ConversionErrorType.belowAbsoluteZero,
+      );
+    });
+
+    test('rejects overflow when converted temperature is non-finite', () {
+      final ConversionOutcome cToFOverflow = converter.convert(
+        value: 1e308,
+        from: TemperatureUnits.celsius,
+        to: TemperatureUnits.fahrenheit,
+      );
+      expect(cToFOverflow, isA<ConversionFailure>());
+      final ConversionFailure failure = cToFOverflow as ConversionFailure;
+      expect(failure.errorType, ConversionErrorType.overflow);
+      expect(failure.message, isNotEmpty);
+
+      final ConversionOutcome kToFOverflow = converter.convert(
+        value: 1e308,
+        from: TemperatureUnits.kelvin,
+        to: TemperatureUnits.fahrenheit,
+      );
+      expect(kToFOverflow, isA<ConversionFailure>());
+      expect(
+        (kToFOverflow as ConversionFailure).errorType,
+        ConversionErrorType.overflow,
+      );
     });
 
     test('rejects non-finite values and unsupported units', () {
