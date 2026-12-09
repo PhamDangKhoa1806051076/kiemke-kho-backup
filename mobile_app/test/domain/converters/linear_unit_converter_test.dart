@@ -45,7 +45,7 @@ void main() {
       );
     });
 
-    test('rejects negative mass values', () {
+    test('rejects negative mass values including -0.0', () {
       final ConversionOutcome outcome = massConverter.convert(
         value: -1,
         from: MassUnits.kilogram,
@@ -55,6 +55,52 @@ void main() {
       expect(
         (outcome as ConversionFailure).errorType,
         ConversionErrorType.negativeNotAllowed,
+      );
+
+      final ConversionOutcome negativeZero = massConverter.convert(
+        value: -0.0,
+        from: MassUnits.kilogram,
+        to: MassUnits.gram,
+      );
+      expect(negativeZero, isA<ConversionFailure>());
+      expect(
+        (negativeZero as ConversionFailure).errorType,
+        ConversionErrorType.negativeNotAllowed,
+      );
+    });
+
+    test('rejects overflow on extreme mass conversions', () {
+      final ConversionOutcome overflow = massConverter.convert(
+        value: 1e305,
+        from: MassUnits.ton,
+        to: MassUnits.kilogram,
+      );
+      expect(overflow, isA<ConversionFailure>());
+      expect(
+        (overflow as ConversionFailure).errorType,
+        ConversionErrorType.overflow,
+      );
+    });
+
+    test('converts tiny mass values accurately without losing precision', () {
+      final ConversionOutcome oneGramToTon = massConverter.convert(
+        value: 1,
+        from: MassUnits.gram,
+        to: MassUnits.ton,
+      );
+      expect(
+        (oneGramToTon as ConversionSuccess).outputValue,
+        closeTo(1e-6, 1e-15),
+      );
+
+      final ConversionOutcome fortyNineGramsToTon = massConverter.convert(
+        value: 49,
+        from: MassUnits.gram,
+        to: MassUnits.ton,
+      );
+      expect(
+        (fortyNineGramsToTon as ConversionSuccess).outputValue,
+        closeTo(4.9e-5, 1e-15),
       );
     });
   });
@@ -83,27 +129,50 @@ void main() {
       expect((kmToM as ConversionSuccess).outputValue, closeTo(1500.0, 1e-9));
     });
 
-    test('rejects negative length and cross-category units', () {
-      final ConversionOutcome negative = lengthConverter.convert(
-        value: -0.5,
-        from: LengthUnits.meter,
-        to: LengthUnits.centimeter,
-      );
-      expect(
-        (negative as ConversionFailure).errorType,
-        ConversionErrorType.negativeNotAllowed,
-      );
+    test(
+      'rejects negative length, -0.0, overflow, and cross-category units',
+      () {
+        final ConversionOutcome negative = lengthConverter.convert(
+          value: -0.5,
+          from: LengthUnits.meter,
+          to: LengthUnits.centimeter,
+        );
+        expect(
+          (negative as ConversionFailure).errorType,
+          ConversionErrorType.negativeNotAllowed,
+        );
 
-      final ConversionOutcome crossCategory = lengthConverter.convert(
-        value: 10,
-        from: LengthUnits.meter,
-        to: TemperatureUnits.celsius,
-      );
-      expect(
-        (crossCategory as ConversionFailure).errorType,
-        ConversionErrorType.unsupportedUnit,
-      );
-    });
+        final ConversionOutcome negativeZero = lengthConverter.convert(
+          value: -0.0,
+          from: LengthUnits.meter,
+          to: LengthUnits.centimeter,
+        );
+        expect(
+          (negativeZero as ConversionFailure).errorType,
+          ConversionErrorType.negativeNotAllowed,
+        );
+
+        final ConversionOutcome overflow = lengthConverter.convert(
+          value: 1e305,
+          from: LengthUnits.kilometer,
+          to: LengthUnits.centimeter,
+        );
+        expect(
+          (overflow as ConversionFailure).errorType,
+          ConversionErrorType.overflow,
+        );
+
+        final ConversionOutcome crossCategory = lengthConverter.convert(
+          value: 10,
+          from: LengthUnits.meter,
+          to: TemperatureUnits.celsius,
+        );
+        expect(
+          (crossCategory as ConversionFailure).errorType,
+          ConversionErrorType.unsupportedUnit,
+        );
+      },
+    );
   });
 
   group('LinearUnitConverter invariants', () {

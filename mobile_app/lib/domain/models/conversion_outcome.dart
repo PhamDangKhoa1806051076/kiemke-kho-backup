@@ -6,6 +6,7 @@ enum ConversionErrorType {
   belowAbsoluteZero,
   negativeNotAllowed,
   unsupportedUnit,
+  overflow,
 }
 
 sealed class ConversionOutcome {
@@ -69,6 +70,7 @@ final class ConversionHistoryEntry {
     required this.outputValue,
     required this.toUnit,
     required this.timestamp,
+    this.rawInput,
   });
 
   final UnitCategory category;
@@ -77,6 +79,9 @@ final class ConversionHistoryEntry {
   final double outputValue;
   final MeasurementUnit toUnit;
   final DateTime timestamp;
+  final String? rawInput;
+
+  bool get hasFiniteValues => inputValue.isFinite && outputValue.isFinite;
 
   @override
   bool operator ==(Object other) {
@@ -87,7 +92,8 @@ final class ConversionHistoryEntry {
             fromUnit == other.fromUnit &&
             outputValue == other.outputValue &&
             toUnit == other.toUnit &&
-            timestamp == other.timestamp;
+            timestamp == other.timestamp &&
+            rawInput == other.rawInput;
   }
 
   @override
@@ -98,5 +104,6 @@ final class ConversionHistoryEntry {
     outputValue,
     toUnit,
     timestamp,
+    rawInput,
   );
 }

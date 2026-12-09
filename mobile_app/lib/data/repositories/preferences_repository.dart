@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stocktaking_app/domain/converters/converter_registry.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
@@ -18,6 +19,32 @@ abstract interface class ThemePreferenceRepository {
   Future<void> saveIsDarkMode(bool isDarkMode);
 }
 
+final class InMemoryPreferencesRepository
+    implements ConversionHistoryRepository, ThemePreferenceRepository {
+  List<ConversionHistoryEntry> _history = const <ConversionHistoryEntry>[];
+  bool? _isDarkMode;
+
+  @override
+  Future<List<ConversionHistoryEntry>> loadHistory() async => _history;
+
+  @override
+  Future<void> saveHistory(List<ConversionHistoryEntry> entries) async {
+    _history = List<ConversionHistoryEntry>.unmodifiable(
+      entries
+          .where((ConversionHistoryEntry entry) => entry.hasFiniteValues)
+          .take(SharedPreferencesRepository.maxHistoryItems),
+    );
+  }
+
+  @override
+  Future<bool?> loadIsDarkMode() async => _isDarkMode;
+
+  @override
+  Future<void> saveIsDarkMode(bool isDarkMode) async {
+    _isDarkMode = isDarkMode;
+  }
+}
+
 final class SharedPreferencesRepository
     implements ConversionHistoryRepository, ThemePreferenceRepository {
   SharedPreferencesRepository({
@@ -34,56 +61,100 @@ final class SharedPreferencesRepository
 
   @override
   Future<List<ConversionHistoryEntry>> loadHistory() async {
-    final List<String>? encodedItems = _preferences.getStringList(_historyKey);
-    if (encodedItems == null || encodedItems.isEmpty) {
+    try {
+      final Object? rawValue = _preferences.get(_historyKey);
+      if (rawValue is! List<Object?> || rawValue.isEmpty) {
+        return const <ConversionHistoryEntry>[];
+      }
+
+      final List<ConversionHistoryEntry> entries = <ConversionHistoryEntry>[];
+      for (final Object? item in rawValue) {
+        if (item is! String) {
+          continue;
+        }
+        final ConversionHistoryEntry? decoded = _decodeEntry(item);
+        if (decoded != null) {
+          entries.add(decoded);
+        }
+        if (entries.length >= maxHistoryItems) {
+          break;
+        }
+      }
+      return List<ConversionHistoryEntry>.unmodifiable(entries);
+    } catch (error, stackTrace) {
+      _logStorageError('loadHistory', error, stackTrace);
       return const <ConversionHistoryEntry>[];
     }
-
-    final List<ConversionHistoryEntry> entries = <ConversionHistoryEntry>[];
-    for (final String encoded in encodedItems) {
-      final ConversionHistoryEntry? decoded = _decodeEntry(encoded);
-      if (decoded != null) {
-        entries.add(decoded);
-      }
-      if (entries.length >= maxHistoryItems) {
-        break;
-      }
-    }
-    return List<ConversionHistoryEntry>.unmodifiable(entries);
   }
 
   @override
   Future<void> saveHistory(List<ConversionHistoryEntry> entries) async {
-    final List<String> encoded = entries
-        .take(maxHistoryItems)
-        .map(_encodeEntry)
-        .toList(growable: false);
-    await _preferences.setStringList(_historyKey, encoded);
+    try {
+      final List<String> encoded = <String>[];
+      for (final ConversionHistoryEntry entry in entries) {
+        if (encoded.length >= maxHistoryItems) {
+          break;
+        }
+        if (!entry.hasFiniteValues) {
+          continue;
+        }
+        final String? json = _encodeEntry(entry);
+        if (json != null) {
+          encoded.add(json);
+        }
+      }
+      await _preferences.setStringList(_historyKey, encoded);
+    } catch (error, stackTrace) {
+      _logStorageError('saveHistory', error, stackTrace);
+    }
   }
 
   @override
   Future<bool?> loadIsDarkMode() async {
-    if (!_preferences.containsKey(_darkModeKey)) {
+    try {
+      final Object? rawValue = _preferences.get(_darkModeKey);
+      if (rawValue is bool) {
+        return rawValue;
+      }
+      return null;
+    } catch (error, stackTrace) {
+      _logStorageError('loadIsDarkMode', error, stackTrace);
       return null;
     }
-    return _preferences.getBool(_darkModeKey);
   }
 
   @override
   Future<void> saveIsDarkMode(bool isDarkMode) async {
-    await _preferences.setBool(_darkModeKey, isDarkMode);
+    try {
+      await _preferences.setBool(_darkModeKey, isDarkMode);
+    } catch (error, stackTrace) {
+      _logStorageError('saveIsDarkMode', error, stackTrace);
+    }
   }
 
-  String _encodeEntry(ConversionHistoryEntry entry) {
-    final Map<String, Object> payload = <String, Object>{
-      'category': entry.category.name,
-      'inputValue': entry.inputValue,
-      'fromUnitId': entry.fromUnit.id,
-      'outputValue': entry.outputValue,
-      'toUnitId': entry.toUnit.id,
-      'timestamp': entry.timestamp.toIso8601String(),
-    };
-    return jsonEncode(payload);
+  String? _encodeEntry(ConversionHistoryEntry entry) {
+    if (!entry.hasFiniteValues) {
+      return null;
+    }
+
+    try {
+      final Map<String, Object> payload = <String, Object>{
+        'category': entry.category.name,
+        'inputValue': entry.inputValue,
+        'fromUnitId': entry.fromUnit.id,
+        'outputValue': entry.outputValue,
+        'toUnitId': entry.toUnit.id,
+        'timestamp': entry.timestamp.toIso8601String(),
+      };
+      final String? rawInput = entry.rawInput?.trim();
+      if (rawInput != null && rawInput.isNotEmpty) {
+        payload['rawInput'] = rawInput;
+      }
+      return jsonEncode(payload);
+    } catch (error, stackTrace) {
+      _logStorageError('_encodeEntry', error, stackTrace);
+      return null;
+    }
   }
 
   ConversionHistoryEntry? _decodeEntry(String encoded) {
@@ -98,17 +169,23 @@ final class SharedPreferencesRepository
         return null;
       }
 
-      final num? inputNum = raw['inputValue'] as num?;
-      final num? outputNum = raw['outputValue'] as num?;
-      final String? fromId = raw['fromUnitId'] as String?;
-      final String? toId = raw['toUnitId'] as String?;
-      final String? timestampRaw = raw['timestamp'] as String?;
+      final Object? inputRaw = raw['inputValue'];
+      final Object? outputRaw = raw['outputValue'];
+      final Object? fromId = raw['fromUnitId'];
+      final Object? toId = raw['toUnitId'];
+      final Object? timestampRaw = raw['timestamp'];
 
-      if (inputNum == null ||
-          outputNum == null ||
-          fromId == null ||
-          toId == null ||
-          timestampRaw == null) {
+      if (inputRaw is! num ||
+          outputRaw is! num ||
+          fromId is! String ||
+          toId is! String ||
+          timestampRaw is! String) {
+        return null;
+      }
+
+      final double inputValue = inputRaw.toDouble();
+      final double outputValue = outputRaw.toDouble();
+      if (!inputValue.isFinite || !outputValue.isFinite) {
         return null;
       }
 
@@ -123,17 +200,26 @@ final class SharedPreferencesRepository
         return null;
       }
 
+      final Object? rawInputField = raw['rawInput'];
+      final String? rawInput =
+          rawInputField is String && rawInputField.trim().isNotEmpty
+          ? rawInputField.trim()
+          : null;
+
       return ConversionHistoryEntry(
         category: category,
-        inputValue: inputNum.toDouble(),
+        inputValue: inputValue,
         fromUnit: fromUnit,
-        outputValue: outputNum.toDouble(),
+        outputValue: outputValue,
         toUnit: toUnit,
         timestamp: timestamp,
+        rawInput: rawInput,
       );
     } on FormatException {
       return null;
     } on TypeError {
+      return null;
+    } on ArgumentError {
       return null;
     }
   }
@@ -157,5 +243,11 @@ final class SharedPreferencesRepository
       }
     }
     return null;
+  }
+
+  void _logStorageError(String operation, Object error, StackTrace stackTrace) {
+    debugPrint(
+      'SharedPreferencesRepository.$operation failed: $error\n$stackTrace',
+    );
   }
 }

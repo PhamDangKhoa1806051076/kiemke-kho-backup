@@ -1,5 +1,7 @@
+import java.io.File
 import java.io.FileInputStream
 import java.util.Properties
+import org.gradle.api.GradleException
 
 plugins {
     id("com.android.application")
@@ -7,13 +9,101 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-val keystoreProperties = Properties()
-val keystorePropertiesFile = rootProject.file("key.properties")
-val hasReleaseKeystore = keystorePropertiesFile.exists()
+data class ReleaseSigningData(
+    val storeFile: File,
+    val storePassword: String,
+    val keyAlias: String,
+    val keyPassword: String,
+)
 
-if (hasReleaseKeystore) {
+fun containsForbiddenSigningMarker(value: String): Boolean {
+    val normalized = value.lowercase()
+    return normalized.contains("dummy") ||
+        normalized.contains("thay_bang_") ||
+        normalized.contains("do_not_publish") ||
+        normalized.contains("placeholder")
+}
+
+fun validateReleaseSigning(keystorePropertiesFile: File): ReleaseSigningData {
+    if (!keystorePropertiesFile.isFile) {
+        throw GradleException(
+            "Thiếu file cấu hình ký release '${keystorePropertiesFile.path}'. " +
+                "Hãy sao chép 'android/key.properties.example' thành 'android/key.properties' " +
+                "và điền thông tin production keystore hợp lệ. Không cho phép fallback sang debug key.",
+        )
+    }
+
+    val properties = Properties()
     FileInputStream(keystorePropertiesFile).use { stream ->
-        keystoreProperties.load(stream)
+        properties.load(stream)
+    }
+
+    fun requireProperty(name: String): String {
+        val raw = properties.getProperty(name)?.trim()
+        if (raw.isNullOrEmpty()) {
+            throw GradleException(
+                "Thiếu hoặc rỗng trường '$name' trong '${keystorePropertiesFile.path}'. " +
+                    "Không thể ký bản release Android.",
+            )
+        }
+        return raw
+    }
+
+    val storeFilePath = requireProperty("storeFile")
+    val keyAlias = requireProperty("keyAlias")
+    val keyPassword = requireProperty("keyPassword")
+    val storePassword = requireProperty("storePassword")
+
+    val suspiciousFields = listOf(
+        "storeFile" to storeFilePath,
+        "keyAlias" to keyAlias,
+        "keyPassword" to keyPassword,
+        "storePassword" to storePassword,
+    ).filter { (_, value) -> containsForbiddenSigningMarker(value) }
+
+    if (suspiciousFields.isNotEmpty()) {
+        val fieldNames = suspiciousFields.joinToString(", ") { (name, _) -> name }
+        throw GradleException(
+            "Phát hiện cấu hình ký dummy/placeholder trong android/key.properties (trường: $fieldNames). " +
+                "Vui lòng sử dụng upload keystore production thật để build release.",
+        )
+    }
+
+    val resolvedStoreFile = rootProject.file(storeFilePath)
+    if (!resolvedStoreFile.isFile) {
+        throw GradleException(
+            "Không tìm thấy file keystore tại '${resolvedStoreFile.path}' (cấu hình bởi storeFile='$storeFilePath'). " +
+                "Hãy kiểm tra lại đường dẫn trong android/key.properties.",
+        )
+    }
+
+    return ReleaseSigningData(
+        storeFile = resolvedStoreFile,
+        storePassword = storePassword,
+        keyAlias = keyAlias,
+        keyPassword = keyPassword,
+    )
+}
+
+val keystorePropertiesFile = rootProject.file("key.properties")
+val isReleaseTaskRequested = gradle.startParameter.taskNames.any { taskName ->
+    taskName.contains("release", ignoreCase = true)
+}
+
+val releaseSigningData: ReleaseSigningData? = if (isReleaseTaskRequested) {
+    validateReleaseSigning(keystorePropertiesFile)
+} else if (keystorePropertiesFile.isFile) {
+    runCatching { validateReleaseSigning(keystorePropertiesFile) }.getOrNull()
+} else {
+    null
+}
+
+gradle.taskGraph.whenReady {
+    val executesReleaseTask = allTasks.any { task ->
+        task.project == project && task.name.contains("Release")
+    }
+    if (executesReleaseTask) {
+        validateReleaseSigning(keystorePropertiesFile)
     }
 }
 
@@ -36,28 +126,20 @@ android {
     }
 
     signingConfigs {
-        if (hasReleaseKeystore) {
+        if (releaseSigningData != null) {
             create("release") {
-                val storeFilePath = keystoreProperties.getProperty("storeFile")
-                    ?: error("Missing 'storeFile' in android/key.properties")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                    ?: error("Missing 'keyAlias' in android/key.properties")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
-                    ?: error("Missing 'keyPassword' in android/key.properties")
-                storePassword = keystoreProperties.getProperty("storePassword")
-                    ?: error("Missing 'storePassword' in android/key.properties")
-                storeFile = rootProject.file(storeFilePath)
+                storeFile = releaseSigningData.storeFile
+                storePassword = releaseSigningData.storePassword
+                keyAlias = releaseSigningData.keyAlias
+                keyPassword = releaseSigningData.keyPassword
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (hasReleaseKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            // Never fall back to the debug signing config for release builds.
+            signingConfig = releaseSigningData?.let { signingConfigs.getByName("release") }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

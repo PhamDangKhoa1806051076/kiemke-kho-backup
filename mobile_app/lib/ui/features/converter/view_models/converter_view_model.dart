@@ -82,7 +82,18 @@ final class ConverterViewModel extends ChangeNotifier {
       _registry.converterFor(_selectedCategory);
 
   Future<void> initialize() async {
-    _history = await _historyRepository.loadHistory();
+    try {
+      final List<ConversionHistoryEntry> loaded = await _historyRepository
+          .loadHistory();
+      _history = List<ConversionHistoryEntry>.unmodifiable(
+        loaded
+            .where((ConversionHistoryEntry entry) => entry.hasFiniteValues)
+            .take(maxHistoryEntries),
+      );
+    } catch (error, stackTrace) {
+      debugPrint('ConverterViewModel.initialize failed: $error\n$stackTrace');
+      _history = const <ConversionHistoryEntry>[];
+    }
     notifyListeners();
   }
 
@@ -91,11 +102,20 @@ final class ConverterViewModel extends ChangeNotifier {
       return;
     }
 
+    final bool previousAllowedSigned = allowsSignedInput;
     _selectedCategory = category;
     final UnitConverter converter = _activeConverter;
     _fromUnit = converter.defaultFromUnit;
     _toUnit = converter.defaultToUnit;
-    _recompute();
+
+    if (previousAllowedSigned &&
+        !allowsSignedInput &&
+        _startsWithNegativeSign(_rawInput)) {
+      _rawInput = '';
+      _outcome = null;
+    } else {
+      _recompute();
+    }
     notifyListeners();
   }
 
@@ -151,7 +171,7 @@ final class ConverterViewModel extends ChangeNotifier {
     if (_toUnit == _fromUnit) {
       _toUnit = _findAlternativeUnit(_fromUnit);
     }
-    _rawInput = NumberFormatter.format(preset.value);
+    _rawInput = NumberFormatter.formatExact(preset.value);
     _recompute();
     notifyListeners();
   }
@@ -170,7 +190,11 @@ final class ConverterViewModel extends ChangeNotifier {
     if (current is! ConversionSuccess) {
       return false;
     }
+    if (!current.inputValue.isFinite || !current.outputValue.isFinite) {
+      return false;
+    }
 
+    final String trimmedInput = _rawInput.trim();
     final ConversionHistoryEntry entry = ConversionHistoryEntry(
       category: _selectedCategory,
       inputValue: current.inputValue,
@@ -178,6 +202,9 @@ final class ConverterViewModel extends ChangeNotifier {
       outputValue: current.outputValue,
       toUnit: current.toUnit,
       timestamp: _clock(),
+      rawInput: trimmedInput.isEmpty
+          ? NumberFormatter.formatExact(current.inputValue)
+          : trimmedInput,
     );
 
     final List<ConversionHistoryEntry> updated = <ConversionHistoryEntry>[
@@ -189,7 +216,7 @@ final class ConverterViewModel extends ChangeNotifier {
 
     _history = updated;
     notifyListeners();
-    await _historyRepository.saveHistory(_history);
+    await _persistHistory();
     return true;
   }
 
@@ -202,7 +229,7 @@ final class ConverterViewModel extends ChangeNotifier {
         List<ConversionHistoryEntry>.of(_history)..removeAt(index);
     _history = List<ConversionHistoryEntry>.unmodifiable(updated);
     notifyListeners();
-    await _historyRepository.saveHistory(_history);
+    await _persistHistory();
   }
 
   Future<void> clearHistory() async {
@@ -212,20 +239,38 @@ final class ConverterViewModel extends ChangeNotifier {
 
     _history = const <ConversionHistoryEntry>[];
     notifyListeners();
-    await _historyRepository.saveHistory(_history);
+    await _persistHistory();
   }
 
   void restoreHistoryEntry(ConversionHistoryEntry entry) {
+    if (!entry.hasFiniteValues) {
+      return;
+    }
+
     _selectedCategory = entry.category;
     _fromUnit = entry.fromUnit;
     _toUnit = entry.toUnit;
-    _rawInput = NumberFormatter.format(entry.inputValue);
+    final String? savedRawInput = entry.rawInput?.trim();
+    _rawInput = (savedRawInput != null && savedRawInput.isNotEmpty)
+        ? savedRawInput
+        : NumberFormatter.formatExact(entry.inputValue);
     _recompute();
     notifyListeners();
   }
 
+  Future<void> _persistHistory() async {
+    try {
+      await _historyRepository.saveHistory(_history);
+    } catch (error, stackTrace) {
+      debugPrint(
+        'ConverterViewModel._persistHistory failed: $error\n$stackTrace',
+      );
+    }
+  }
+
   void _recompute() {
-    if (_rawInput.trim().isEmpty) {
+    final String trimmed = _rawInput.trim();
+    if (trimmed.isEmpty || _isIncompleteSignedInput(trimmed)) {
       _outcome = null;
       return;
     }
@@ -236,6 +281,14 @@ final class ConverterViewModel extends ChangeNotifier {
       from: _fromUnit,
       to: _toUnit,
     );
+  }
+
+  bool _isIncompleteSignedInput(String trimmed) {
+    return allowsSignedInput && trimmed == '-';
+  }
+
+  bool _startsWithNegativeSign(String input) {
+    return input.trimLeft().startsWith('-');
   }
 
   MeasurementUnit _findAlternativeUnit(MeasurementUnit excluded) {

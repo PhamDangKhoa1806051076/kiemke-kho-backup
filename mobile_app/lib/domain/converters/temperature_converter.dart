@@ -42,7 +42,8 @@ final class TemperatureConverter implements UnitConverter {
   static const double _fahrenheitOffset = 32.0;
   static const double _kelvinOffset = 273.15;
   static const double _absoluteZeroCelsius = -273.15;
-  static const double _boundaryTolerance = 1e-9;
+  static const double _absoluteZeroFahrenheit = -459.67;
+  static const double _absoluteZeroKelvin = 0.0;
 
   static const List<QuickPreset> _presets = <QuickPreset>[
     QuickPreset(label: 'Đóng băng', value: 0, unit: TemperatureUnits.celsius),
@@ -86,17 +87,31 @@ final class TemperatureConverter implements UnitConverter {
       );
     }
 
-    final double celsiusValue = _toCelsius(value, from);
-    if (celsiusValue < _absoluteZeroCelsius - _boundaryTolerance) {
+    if (_isBelowAbsoluteZero(value, from)) {
       return ConversionFailure(
         errorType: ConversionErrorType.belowAbsoluteZero,
         message: _absoluteZeroMessage(from),
       );
     }
 
+    final double celsiusValue = _toCelsius(value, from);
+    if (!celsiusValue.isFinite) {
+      return const ConversionFailure(
+        errorType: ConversionErrorType.overflow,
+        message: 'Giá trị quá lớn, vượt quá giới hạn tính toán',
+      );
+    }
+
     final double converted = from == to
         ? value
         : _fromCelsius(celsiusValue, to);
+    if (!converted.isFinite) {
+      return const ConversionFailure(
+        errorType: ConversionErrorType.overflow,
+        message: 'Giá trị quá lớn, vượt quá giới hạn tính toán',
+      );
+    }
+
     return ConversionSuccess(
       inputValue: value,
       fromUnit: from,
@@ -131,6 +146,15 @@ final class TemperatureConverter implements UnitConverter {
         (unit == TemperatureUnits.celsius ||
             unit == TemperatureUnits.fahrenheit ||
             unit == TemperatureUnits.kelvin);
+  }
+
+  bool _isBelowAbsoluteZero(double value, MeasurementUnit unit) {
+    return switch (unit.id) {
+      'celsius' => value < _absoluteZeroCelsius,
+      'fahrenheit' => value < _absoluteZeroFahrenheit,
+      'kelvin' => value < _absoluteZeroKelvin,
+      _ => false,
+    };
   }
 
   double _toCelsius(double value, MeasurementUnit unit) {

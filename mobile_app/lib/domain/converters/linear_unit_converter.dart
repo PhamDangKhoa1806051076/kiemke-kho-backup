@@ -63,7 +63,7 @@ final class LinearUnitConverter implements UnitConverter {
       );
     }
 
-    if (!allowNegative && value < 0) {
+    if (!allowNegative && (value < 0 || value.isNegative)) {
       return ConversionFailure(
         errorType: ConversionErrorType.negativeNotAllowed,
         message: '${category.label} không thể là số âm',
@@ -73,6 +73,13 @@ final class LinearUnitConverter implements UnitConverter {
     final double converted = from == to
         ? value
         : (value * fromFactor) / toFactor;
+    if (!converted.isFinite) {
+      return const ConversionFailure(
+        errorType: ConversionErrorType.overflow,
+        message: 'Giá trị quá lớn, vượt quá giới hạn tính toán',
+      );
+    }
+
     return ConversionSuccess(
       inputValue: value,
       fromUnit: from,

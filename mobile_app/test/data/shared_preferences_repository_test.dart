@@ -69,6 +69,127 @@ void main() {
       expect(loaded.first.outputValue, 32);
     });
 
+    test(
+      'persists rawInput and remains backward compatible with legacy JSON',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          'conversion_history_v1': <String>[
+            '{"category":"mass","inputValue":1.23456,"fromUnitId":"kilogram","outputValue":1234.56,"toUnitId":"gram","timestamp":"2026-12-08T10:00:00.000"}',
+          ],
+        });
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        final SharedPreferencesRepository repo = SharedPreferencesRepository(
+          preferences: prefs,
+          registry: registry,
+        );
+
+        final List<ConversionHistoryEntry> legacyLoaded = await repo
+            .loadHistory();
+        expect(legacyLoaded.length, 1);
+        expect(legacyLoaded.first.inputValue, 1.23456);
+        expect(legacyLoaded.first.outputValue, 1234.56);
+        expect(legacyLoaded.first.rawInput, isNull);
+
+        final ConversionHistoryEntry preciseEntry = ConversionHistoryEntry(
+          category: UnitCategory.mass,
+          inputValue: 0.00001,
+          fromUnit: MassUnits.kilogram,
+          outputValue: 0.01,
+          toUnit: MassUnits.gram,
+          timestamp: DateTime(2026, 12, 8, 11, 0),
+          rawInput: '0.00001',
+        );
+        await repo.saveHistory(<ConversionHistoryEntry>[preciseEntry]);
+
+        final List<ConversionHistoryEntry> reloaded = await repo.loadHistory();
+        expect(reloaded, equals(<ConversionHistoryEntry>[preciseEntry]));
+      },
+    );
+
+    test('skips non-finite entries on save without throwing JsonUnsupportedObjectError', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final SharedPreferencesRepository repo = SharedPreferencesRepository(
+        preferences: prefs,
+        registry: registry,
+      );
+
+      final ConversionHistoryEntry validEntry = ConversionHistoryEntry(
+        category: UnitCategory.temperature,
+        inputValue: 100,
+        fromUnit: TemperatureUnits.celsius,
+        outputValue: 212,
+        toUnit: TemperatureUnits.fahrenheit,
+        timestamp: DateTime(2026, 12, 8, 12, 0),
+        rawInput: '100',
+      );
+      final ConversionHistoryEntry infiniteEntry = ConversionHistoryEntry(
+        category: UnitCategory.temperature,
+        inputValue: 1e308,
+        fromUnit: TemperatureUnits.celsius,
+        outputValue: double.infinity,
+        toUnit: TemperatureUnits.fahrenheit,
+        timestamp: DateTime(2026, 12, 8, 12, 1),
+      );
+      final ConversionHistoryEntry nanEntry = ConversionHistoryEntry(
+        category: UnitCategory.mass,
+        inputValue: double.nan,
+        fromUnit: MassUnits.kilogram,
+        outputValue: double.nan,
+        toUnit: MassUnits.gram,
+        timestamp: DateTime(2026, 12, 8, 12, 2),
+      );
+
+      await expectLater(
+        repo.saveHistory(<ConversionHistoryEntry>[
+          infiniteEntry,
+          validEntry,
+          nanEntry,
+        ]),
+        completes,
+      );
+
+      final List<ConversionHistoryEntry> loaded = await repo.loadHistory();
+      expect(loaded, equals(<ConversionHistoryEntry>[validEntry]));
+    });
+
+    test('handles corrupt SharedPreferences types and unregistered categories safely', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'is_dark_mode_v1': 'corrupt_string_not_bool',
+        'conversion_history_v1': 'corrupt_string_not_list',
+      });
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      SharedPreferencesRepository repo = SharedPreferencesRepository(
+        preferences: prefs,
+        registry: registry,
+      );
+
+      expect(await repo.loadIsDarkMode(), isNull);
+      expect(await repo.loadHistory(), isEmpty);
+
+      // Category exists in enum ('mass') but is missing from partial registry -> ArgumentError caught.
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'conversion_history_v1': <String>[
+          '{"category":"mass","inputValue":1,"fromUnitId":"kilogram","outputValue":1000,"toUnitId":"gram","timestamp":"2026-12-08T10:00:00.000"}',
+          '{"category":"temperature","inputValue":"bad_num","fromUnitId":"celsius","outputValue":32,"toUnitId":"fahrenheit","timestamp":"2026-12-08T10:00:00.000"}',
+          '{"category":"temperature","inputValue":0,"fromUnitId":"celsius","outputValue":32,"toUnitId":"fahrenheit","timestamp":"2026-12-08T10:00:00.000"}',
+        ],
+      });
+      prefs = await SharedPreferences.getInstance();
+      final ConverterRegistry partialRegistry = ConverterRegistry(
+        converters: const <TemperatureConverter>[TemperatureConverter()],
+      );
+      repo = SharedPreferencesRepository(
+        preferences: prefs,
+        registry: partialRegistry,
+      );
+
+      final List<ConversionHistoryEntry> loaded = await repo.loadHistory();
+      expect(loaded.length, 1);
+      expect(loaded.first.category, UnitCategory.temperature);
+      expect(loaded.first.outputValue, 32);
+    });
+
     test('persists and loads theme preference', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final SharedPreferences prefs = await SharedPreferences.getInstance();
