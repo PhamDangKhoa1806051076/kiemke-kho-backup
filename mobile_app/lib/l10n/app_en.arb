@@ -1,0 +1,242 @@
+{
+  "@@locale": "en",
+  "appTitle": "Quick Unit Converter",
+  "@appTitle": {
+    "description": "Application title shown in the app bar and system task switcher."
+  },
+  "switchToLightTheme": "Switch to light theme",
+  "@switchToLightTheme": {
+    "description": "Tooltip for switching from dark mode to light mode."
+  },
+  "switchToDarkTheme": "Switch to dark theme",
+  "@switchToDarkTheme": {
+    "description": "Tooltip for switching from light mode to dark mode."
+  },
+  "changeLanguageTooltip": "Change language",
+  "@changeLanguageTooltip": {
+    "description": "Tooltip for the app bar language selector button."
+  },
+  "categoryTemperature": "Temperature",
+  "@categoryTemperature": {
+    "description": "Display label for the temperature category."
+  },
+  "categoryMass": "Mass",
+  "@categoryMass": {
+    "description": "Display label for the mass category."
+  },
+  "categoryLength": "Length",
+  "@categoryLength": {
+    "description": "Display label for the length category."
+  },
+  "unitCelsiusName": "Celsius",
+  "@unitCelsiusName": {
+    "description": "Localized name for Celsius."
+  },
+  "unitFahrenheitName": "Fahrenheit",
+  "@unitFahrenheitName": {
+    "description": "Localized name for Fahrenheit."
+  },
+  "unitKelvinName": "Kelvin",
+  "@unitKelvinName": {
+    "description": "Localized name for Kelvin."
+  },
+  "unitGramName": "Gram",
+  "@unitGramName": {
+    "description": "Localized name for Gram."
+  },
+  "unitKilogramName": "Kilogram",
+  "@unitKilogramName": {
+    "description": "Localized name for Kilogram."
+  },
+  "unitTonName": "Metric ton",
+  "@unitTonName": {
+    "description": "Localized name for Metric ton."
+  },
+  "unitTonSymbol": "t",
+  "@unitTonSymbol": {
+    "description": "Localized symbol for Metric ton."
+  },
+  "unitPoundName": "Pound",
+  "@unitPoundName": {
+    "description": "Localized name for Pound."
+  },
+  "unitCentimeterName": "Centimeter",
+  "@unitCentimeterName": {
+    "description": "Localized name for Centimeter."
+  },
+  "unitMeterName": "Meter",
+  "@unitMeterName": {
+    "description": "Localized name for Meter."
+  },
+  "unitKilometerName": "Kilometer",
+  "@unitKilometerName": {
+    "description": "Localized name for Kilometer."
+  },
+  "unitInchName": "Inch",
+  "@unitInchName": {
+    "description": "Localized name for Inch."
+  },
+  "presetFreezing": "Freezing",
+  "@presetFreezing": {
+    "description": "Quick preset label for 0 degrees Celsius."
+  },
+  "presetRoomTemp": "Room temp",
+  "@presetRoomTemp": {
+    "description": "Quick preset label for 25 degrees Celsius."
+  },
+  "presetBodyTemp": "Body temp",
+  "@presetBodyTemp": {
+    "description": "Quick preset label for 37 degrees Celsius."
+  },
+  "presetBoiling": "Boiling",
+  "@presetBoiling": {
+    "description": "Quick preset label for 100 degrees Celsius."
+  },
+  "fromUnitLabel": "From unit",
+  "@fromUnitLabel": {
+    "description": "Label for the source unit dropdown."
+  },
+  "toUnitLabel": "To unit",
+  "@toUnitLabel": {
+    "description": "Label for the target unit dropdown."
+  },
+  "swapUnitsTooltip": "Swap units",
+  "@swapUnitsTooltip": {
+    "description": "Tooltip for the button that swaps source and target units."
+  },
+  "inputValueLabel": "Enter value ({unitName})",
+  "@inputValueLabel": {
+    "description": "Input field label showing the active source unit name.",
+    "placeholders": {
+      "unitName": {
+        "type": "String"
+      }
+    }
+  },
+  "inputValueHint": "Example: 37",
+  "@inputValueHint": {
+    "description": "Hint text inside the numeric input field."
+  },
+  "clearValueTooltip": "Clear value",
+  "@clearValueTooltip": {
+    "description": "Tooltip for the button that clears the input field."
+  },
+  "invalidValueTitle": "Invalid value",
+  "@invalidValueTitle": {
+    "description": "Header inside the result card when input validation fails."
+  },
+  "invalidValueHint": "Please check the value in the input field above.",
+  "@invalidValueHint": {
+    "description": "Helper message inside the result card when input validation fails."
+  },
+  "resultLabel": "Result ({unitName})",
+  "@resultLabel": {
+    "description": "Header above the converted output showing the target unit name.",
+    "placeholders": {
+      "unitName": {
+        "type": "String"
+      }
+    }
+  },
+  "emptyResultPrompt": "Enter a value above to see the result immediately",
+  "@emptyResultPrompt": {
+    "description": "Prompt displayed in the result card before any value is entered."
+  },
+  "copyResultTooltip": "Copy result",
+  "@copyResultTooltip": {
+    "description": "Tooltip for the copy result icon button."
+  },
+  "saveHistoryTooltip": "Save to history",
+  "@saveHistoryTooltip": {
+    "description": "Tooltip for the save to history icon button."
+  },
+  "formulaLabel": "Formula: {formula}",
+  "@formulaLabel": {
+    "description": "Formula row label displaying the conversion formula.",
+    "placeholders": {
+      "formula": {
+        "type": "String"
+      }
+    }
+  },
+  "quickPresetsHeader": "Quick presets",
+  "@quickPresetsHeader": {
+    "description": "Section header for quick reference presets."
+  },
+  "recentHistoryHeader": "Recent history",
+  "@recentHistoryHeader": {
+    "description": "Section header for recent conversion history."
+  },
+  "clearAllButton": "Clear all",
+  "@clearAllButton": {
+    "description": "Button label to clear all conversion history."
+  },
+  "emptyHistoryMessage": "No history yet. Tap the save icon (or Done on the keyboard) to save a conversion.",
+  "@emptyHistoryMessage": {
+    "description": "Message shown when conversion history is empty."
+  },
+  "deleteHistoryItemTooltip": "Delete item {summary}",
+  "@deleteHistoryItemTooltip": {
+    "description": "Accessible tooltip for removing a specific history entry.",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "copiedFeedback": "Copied: {value}",
+  "@copiedFeedback": {
+    "description": "Snackbar feedback after copying a conversion result.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "savedToHistoryFeedback": "Saved to history",
+  "@savedToHistoryFeedback": {
+    "description": "Snackbar feedback after saving a conversion to history."
+  },
+  "errorInvalidNumber": "Please enter a valid number",
+  "@errorInvalidNumber": {
+    "description": "Validation error when the input cannot be parsed as a finite number."
+  },
+  "errorOverflow": "Value is too large and exceeds calculation limits",
+  "@errorOverflow": {
+    "description": "Validation error when the conversion overflows double precision."
+  },
+  "errorNegativeNotAllowed": "{category} cannot be negative",
+  "@errorNegativeNotAllowed": {
+    "description": "Validation error when a negative value is entered for mass or length.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "errorUnsupportedUnit": "Unsupported {category} unit",
+  "@errorUnsupportedUnit": {
+    "description": "Validation error when a unit does not belong to the active category.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "errorBelowAbsoluteZeroCelsius": "Temperature cannot be below -273.15 °C (absolute zero)",
+  "@errorBelowAbsoluteZeroCelsius": {
+    "description": "Validation error for Celsius temperatures below absolute zero."
+  },
+  "errorBelowAbsoluteZeroFahrenheit": "Temperature cannot be below -459.67 °F (absolute zero)",
+  "@errorBelowAbsoluteZeroFahrenheit": {
+    "description": "Validation error for Fahrenheit temperatures below absolute zero."
+  },
+  "errorBelowAbsoluteZeroKelvin": "Kelvin temperature cannot be below 0 K",
+  "@errorBelowAbsoluteZeroKelvin": {
+    "description": "Validation error for Kelvin temperatures below 0 K."
+  },
+  "errorBelowAbsoluteZeroGeneric": "Temperature is below absolute zero",
+  "@errorBelowAbsoluteZeroGeneric": {
+    "description": "Fallback validation error for temperatures below absolute zero."
+  }
+}

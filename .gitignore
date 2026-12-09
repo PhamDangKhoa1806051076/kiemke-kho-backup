@@ -1,0 +1,35 @@
+node_modules/
+dist/
+build/
+**/build/
+.dart_tool/
+**/.dart_tool/
+.packages
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+
+# Android signing secrets & local configs (NEVER COMMIT)
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+**/android/key.properties
+**/android/local.properties
+
+# Android release artifacts & obfuscation symbols
+*.apk
+*.aab
+**/debug-info/
+
+# Environment & IDE files
+.env
+.env.local
+.vscode/
+.idea/
+.DS_Store
+*.iml
+
+# Local docs (excluded from repository)
+/docs/
+
