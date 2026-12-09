@@ -9,6 +9,8 @@ class QuickPresetsSection extends StatelessWidget {
     required this.onPresetSelected,
   });
 
+  static const double _minTapTargetExtent = 48.0;
+
   final List<QuickPreset> presets;
   final ValueChanged<QuickPreset> onPresetSelected;
 
@@ -21,10 +23,13 @@ class QuickPresetsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          'Mốc tham khảo nhanh',
-          style: Theme.of(context).textTheme.titleSmall
-              ?.copyWith(fontWeight: FontWeight.w600),
+        Semantics(
+          header: true,
+          child: Text(
+            'Mốc tham khảo nhanh',
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w600),
+          ),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -32,9 +37,16 @@ class QuickPresetsSection extends StatelessWidget {
           runSpacing: 8,
           children: presets
               .map(
-                (QuickPreset preset) => ActionChip(
-                  label: Text(_chipLabel(preset)),
-                  onPressed: () => onPresetSelected(preset),
+                (QuickPreset preset) => ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: _minTapTargetExtent,
+                    minHeight: _minTapTargetExtent,
+                  ),
+                  child: ActionChip(
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    label: Text(_chipLabel(preset)),
+                    onPressed: () => onPresetSelected(preset),
+                  ),
                 ),
               )
               .toList(growable: false),

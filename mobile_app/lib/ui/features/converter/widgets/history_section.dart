@@ -27,10 +27,13 @@ class HistorySection extends StatelessWidget {
         Row(
           children: <Widget>[
             Expanded(
-              child: Text(
-                'Lịch sử gần đây',
-                style: textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'Lịch sử gần đây',
+                  style: textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -72,18 +75,19 @@ class HistorySection extends StatelessWidget {
                     '${NumberFormatter.format(entry.inputValue)} ${entry.fromUnit.symbol}';
                 final String outputText =
                     '${NumberFormatter.format(entry.outputValue)} ${entry.toUnit.symbol}';
+                final String conversionSummary = '$inputText = $outputText';
                 return ListTile(
                   onTap: () => onEntryTapped(entry),
                   title: Text(
-                    '$inputText = $outputText',
+                    conversionSummary,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
-                    '${entry.category.label} • ${_formatTime(entry.timestamp)}',
+                    '${entry.category.label} • ${_formatTimestamp(entry.timestamp)}',
                   ),
                   trailing: IconButton(
                     key: Key('delete_history_$index'),
-                    tooltip: 'Xóa mục này',
+                    tooltip: 'Xóa mục $conversionSummary',
                     onPressed: () => onDeleteAt(index),
                     icon: const Icon(Icons.close_rounded, size: 18),
                   ),
@@ -95,9 +99,11 @@ class HistorySection extends StatelessWidget {
     );
   }
 
-  String _formatTime(DateTime timestamp) {
+  String _formatTimestamp(DateTime timestamp) {
+    final String day = timestamp.day.toString().padLeft(2, '0');
+    final String month = timestamp.month.toString().padLeft(2, '0');
     final String hour = timestamp.hour.toString().padLeft(2, '0');
     final String minute = timestamp.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
+    return '$day/$month $hour:$minute';
   }
 }

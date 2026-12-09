@@ -9,35 +9,88 @@ class CategorySelector extends StatelessWidget {
     required this.onSelected,
   });
 
+  static const double _wideLayoutMinWidth = 420.0;
+  static const double _maxInlineTextScale = 1.15;
+
   final List<UnitCategory> categories;
   final UnitCategory selected;
   final ValueChanged<UnitCategory> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: SegmentedButton<UnitCategory>(
-        showSelectedIcon: false,
-        segments: categories
-            .map(
-              (UnitCategory category) => ButtonSegment<UnitCategory>(
-                value: category,
-                label: Text(
-                  category.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                icon: Icon(_iconFor(category), size: 18),
+    final double textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool useStackedSegments =
+            constraints.maxWidth < _wideLayoutMinWidth ||
+            textScale > _maxInlineTextScale;
+
+        return SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<UnitCategory>(
+            showSelectedIcon: false,
+            style: ButtonStyle(
+              tapTargetSize: MaterialTapTargetSize.padded,
+              minimumSize: const WidgetStatePropertyAll<Size>(Size(48, 48)),
+              padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
+                useStackedSegments
+                    ? const EdgeInsets.symmetric(horizontal: 6, vertical: 8)
+                    : const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               ),
-            )
-            .toList(growable: false),
-        selected: <UnitCategory>{selected},
-        onSelectionChanged: (Set<UnitCategory> selection) {
-          if (selection.isNotEmpty) {
-            onSelected(selection.first);
-          }
-        },
+            ),
+            segments: categories
+                .map(
+                  (UnitCategory category) => _buildSegment(
+                    category: category,
+                    stacked: useStackedSegments,
+                  ),
+                )
+                .toList(growable: false),
+            selected: <UnitCategory>{selected},
+            onSelectionChanged: (Set<UnitCategory> selection) {
+              if (selection.isNotEmpty) {
+                onSelected(selection.first);
+              }
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  ButtonSegment<UnitCategory> _buildSegment({
+    required UnitCategory category,
+    required bool stacked,
+  }) {
+    final IconData iconData = _iconFor(category);
+    if (stacked) {
+      return ButtonSegment<UnitCategory>(
+        value: category,
+        label: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(iconData, size: 18),
+            const SizedBox(height: 4),
+            Text(
+              category.label,
+              textAlign: TextAlign.center,
+              softWrap: true,
+              maxLines: 2,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ButtonSegment<UnitCategory>(
+      value: category,
+      icon: Icon(iconData, size: 18),
+      label: Text(
+        category.label,
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        softWrap: false,
       ),
     );
   }

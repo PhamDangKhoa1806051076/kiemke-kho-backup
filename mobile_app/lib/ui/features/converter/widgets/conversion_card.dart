@@ -1,11 +1,39 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stocktaking_app/domain/models/measurement_unit.dart';
 import 'package:stocktaking_app/ui/core/theme/app_theme.dart';
+
+/// Enforces clean decimal numeric input and blocks scientific notation/noise.
+final class NumericInputFormatter extends TextInputFormatter {
+  const NumericInputFormatter({required this.allowNegative});
+
+  static final RegExp _signedPattern = RegExp(r'^-?\d*\.?\d*$');
+  static final RegExp _unsignedPattern = RegExp(r'^\d*\.?\d*$');
+
+  final bool allowNegative;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final String normalizedText = newValue.text.replaceAll(',', '.');
+    final RegExp pattern = allowNegative ? _signedPattern : _unsignedPattern;
+    if (!pattern.hasMatch(normalizedText)) {
+      return oldValue;
+    }
+    if (normalizedText == newValue.text) {
+      return newValue;
+    }
+    return newValue.copyWith(text: normalizedText);
+  }
+}
 
 class ConversionCard extends StatelessWidget {
   const ConversionCard({
     super.key,
     required this.inputController,
+    this.inputFocusNode,
     required this.units,
     required this.fromUnit,
     required this.toUnit,
@@ -23,7 +51,10 @@ class ConversionCard extends StatelessWidget {
     required this.onSavePressed,
   });
 
+  static const int _maxInputLength = 20;
+
   final TextEditingController inputController;
+  final FocusNode? inputFocusNode;
   final List<MeasurementUnit> units;
   final MeasurementUnit fromUnit;
   final MeasurementUnit toUnit;
@@ -40,9 +71,19 @@ class ConversionCard extends StatelessWidget {
   final VoidCallback onCopyPressed;
   final VoidCallback onSavePressed;
 
+  static Widget? _hideCharacterCounter(
+    BuildContext context, {
+    required int currentLength,
+    required bool isFocused,
+    required int? maxLength,
+  }) {
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
+    final bool hasError = errorMessage != null;
 
     return Card(
       child: Padding(
@@ -50,7 +91,7 @@ class ConversionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            _UnitPickerRow(
+            _UnitPickerSection(
               units: units,
               fromUnit: fromUnit,
               toUnit: toUnit,
@@ -62,9 +103,16 @@ class ConversionCard extends StatelessWidget {
             TextField(
               key: const Key('converter_input_field'),
               controller: inputController,
+              focusNode: inputFocusNode,
               onChanged: onInputChanged,
               onSubmitted: (_) => onInputSubmitted(),
               textInputAction: TextInputAction.done,
+              maxLength: _maxInputLength,
+              maxLengthEnforcement: MaxLengthEnforcement.enforced,
+              buildCounter: _hideCharacterCounter,
+              inputFormatters: <TextInputFormatter>[
+                NumericInputFormatter(allowNegative: allowsSignedInput),
+              ],
               keyboardType: TextInputType.numberWithOptions(
                 decimal: true,
                 signed: allowsSignedInput,
@@ -74,6 +122,9 @@ class ConversionCard extends StatelessWidget {
                 labelText: 'Nhập giá trị (${fromUnit.name})',
                 hintText: 'Ví dụ: 37',
                 suffixText: fromUnit.symbol,
+                error: hasError
+                    ? _InputErrorBanner(message: errorMessage!)
+                    : null,
                 suffixIcon: inputController.text.isEmpty
                     ? null
                     : IconButton(
@@ -88,7 +139,7 @@ class ConversionCard extends StatelessWidget {
             _ResultDisplayBox(
               toUnit: toUnit,
               formattedOutput: formattedOutput,
-              errorMessage: errorMessage,
+              hasError: hasError,
               onCopyPressed: onCopyPressed,
               onSavePressed: onSavePressed,
             ),
@@ -117,8 +168,48 @@ class ConversionCard extends StatelessWidget {
   }
 }
 
-class _UnitPickerRow extends StatelessWidget {
-  const _UnitPickerRow({
+class _InputErrorBanner extends StatelessWidget {
+  const _InputErrorBanner({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(
+              Icons.error_outline_rounded,
+              size: 18,
+              color: colors.error,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              message,
+              key: const Key('conversion_error_text'),
+              style: textTheme.bodyMedium?.copyWith(
+                color: colors.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UnitPickerSection extends StatelessWidget {
+  const _UnitPickerSection({
     required this.units,
     required this.fromUnit,
     required this.toUnit,
@@ -126,6 +217,9 @@ class _UnitPickerRow extends StatelessWidget {
     required this.onToUnitChanged,
     required this.onSwapPressed,
   });
+
+  static const double _horizontalLayoutMinWidth = 460.0;
+  static const double _maxHorizontalTextScale = 1.15;
 
   final List<MeasurementUnit> units;
   final MeasurementUnit fromUnit;
@@ -137,41 +231,77 @@ class _UnitPickerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
+    final double textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
 
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: _UnitDropdown(
-            dropdownKey: const Key('from_unit_dropdown'),
-            label: 'Từ',
-            value: fromUnit,
-            units: units,
-            onChanged: onFromUnitChanged,
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool useHorizontalLayout =
+            constraints.maxWidth >= _horizontalLayoutMinWidth &&
+            textScale <= _maxHorizontalTextScale;
+
+        final Widget fromDropdown = _UnitDropdown(
+          dropdownKey: const Key('from_unit_dropdown'),
+          label: 'Từ đơn vị',
+          value: fromUnit,
+          units: units,
+          onChanged: onFromUnitChanged,
+        );
+        final Widget toDropdown = _UnitDropdown(
+          dropdownKey: const Key('to_unit_dropdown'),
+          label: 'Sang đơn vị',
+          value: toUnit,
+          units: units,
+          onChanged: onToUnitChanged,
+        );
+        final Widget swapButton = IconButton.filledTonal(
+          key: const Key('swap_units_button'),
+          tooltip: 'Đảo chiều đơn vị',
+          onPressed: onSwapPressed,
+          style: IconButton.styleFrom(
+            backgroundColor: colors.secondaryContainer,
+            foregroundColor: colors.onSecondaryContainer,
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: IconButton.filledTonal(
-            key: const Key('swap_units_button'),
-            tooltip: 'Đảo chiều đơn vị',
-            onPressed: onSwapPressed,
-            style: IconButton.styleFrom(
-              backgroundColor: colors.secondaryContainer,
-              foregroundColor: colors.onSecondaryContainer,
+          icon: Icon(
+            useHorizontalLayout
+                ? Icons.swap_horiz_rounded
+                : Icons.swap_vert_rounded,
+          ),
+        );
+
+        if (useHorizontalLayout) {
+          return Row(
+            children: <Widget>[
+              Expanded(child: fromDropdown),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: swapButton,
+              ),
+              Expanded(child: toDropdown),
+            ],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            fromDropdown,
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: <Widget>[
+                  Expanded(child: Divider(color: colors.outlineVariant)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: swapButton,
+                  ),
+                  Expanded(child: Divider(color: colors.outlineVariant)),
+                ],
+              ),
             ),
-            icon: const Icon(Icons.swap_horiz_rounded),
-          ),
-        ),
-        Expanded(
-          child: _UnitDropdown(
-            dropdownKey: const Key('to_unit_dropdown'),
-            label: 'Sang',
-            value: toUnit,
-            units: units,
-            onChanged: onToUnitChanged,
-          ),
-        ),
-      ],
+            toDropdown,
+          ],
+        );
+      },
     );
   }
 }
@@ -193,36 +323,35 @@ class _UnitDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InputDecorator(
+    return DropdownButtonFormField<MeasurementUnit>(
+      key: dropdownKey,
+      initialValue: value,
+      isExpanded: true,
+      borderRadius: BorderRadius.circular(AppTheme.fieldRadius),
       decoration: InputDecoration(
         labelText: label,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<MeasurementUnit>(
-          key: dropdownKey,
-          value: value,
-          isExpanded: true,
-          borderRadius: BorderRadius.circular(AppTheme.fieldRadius),
-          items: units
-              .map(
-                (MeasurementUnit unit) => DropdownMenuItem<MeasurementUnit>(
-                  value: unit,
-                  child: Text(
-                    '${unit.name} (${unit.symbol})',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              )
-              .toList(growable: false),
-          onChanged: (MeasurementUnit? selected) {
-            if (selected != null) {
-              onChanged(selected);
-            }
-          },
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
         ),
       ),
+      items: units
+          .map(
+            (MeasurementUnit unit) => DropdownMenuItem<MeasurementUnit>(
+              value: unit,
+              child: Text(
+                '${unit.name} (${unit.symbol})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          )
+          .toList(growable: false),
+      onChanged: (MeasurementUnit? selected) {
+        if (selected != null) {
+          onChanged(selected);
+        }
+      },
     );
   }
 }
@@ -231,14 +360,14 @@ class _ResultDisplayBox extends StatelessWidget {
   const _ResultDisplayBox({
     required this.toUnit,
     required this.formattedOutput,
-    required this.errorMessage,
+    required this.hasError,
     required this.onCopyPressed,
     required this.onSavePressed,
   });
 
   final MeasurementUnit toUnit;
   final String? formattedOutput;
-  final String? errorMessage;
+  final bool hasError;
   final VoidCallback onCopyPressed;
   final VoidCallback onSavePressed;
 
@@ -246,12 +375,11 @@ class _ResultDisplayBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final bool hasError = errorMessage != null;
-    final bool hasOutput = formattedOutput != null;
+    final bool hasOutput = !hasError && formattedOutput != null;
 
     final Color backgroundColor = hasError
         ? colors.errorContainer
-        : colors.primaryContainer.withValues(alpha: 0.65);
+        : colors.primaryContainer;
     final Color foregroundColor = hasError
         ? colors.onErrorContainer
         : colors.onPrimaryContainer;
@@ -265,59 +393,126 @@ class _ResultDisplayBox extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(
-            hasError ? 'Giá trị chưa hợp lệ' : 'Kết quả (${toUnit.name})',
-            style: textTheme.labelMedium?.copyWith(color: foregroundColor),
-          ),
-          const SizedBox(height: 6),
           if (hasError)
-            Text(
-              errorMessage!,
-              key: const Key('conversion_error_text'),
-              style: textTheme.bodyLarge?.copyWith(
-                color: foregroundColor,
-                fontWeight: FontWeight.w600,
-              ),
+            _buildErrorPlaceholder(
+              textTheme: textTheme,
+              foregroundColor: foregroundColor,
             )
           else if (hasOutput)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: <Widget>[
-                Expanded(
-                  child: SelectableText(
-                    formattedOutput!,
-                    key: const Key('conversion_result_text'),
-                    style: textTheme.headlineMedium?.copyWith(
-                      color: foregroundColor,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  key: const Key('copy_result_button'),
-                  tooltip: 'Sao chép kết quả',
-                  onPressed: onCopyPressed,
-                  color: foregroundColor,
-                  icon: const Icon(Icons.copy_rounded),
-                ),
-                IconButton(
-                  key: const Key('save_history_button'),
-                  tooltip: 'Lưu vào lịch sử',
-                  onPressed: onSavePressed,
-                  color: foregroundColor,
-                  icon: const Icon(Icons.bookmark_add_outlined),
-                ),
-              ],
+            _buildValidResult(
+              textTheme: textTheme,
+              foregroundColor: foregroundColor,
             )
           else
-            Text(
-              'Nhập giá trị ở trên để xem kết quả ngay',
-              style: textTheme.bodyMedium?.copyWith(
-                color: foregroundColor.withValues(alpha: 0.8),
-              ),
+            _buildEmptyPrompt(
+              textTheme: textTheme,
+              foregroundColor: foregroundColor,
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildErrorPlaceholder({
+    required TextTheme textTheme,
+    required Color foregroundColor,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Icon(Icons.error_outline_rounded, size: 18, color: foregroundColor),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Giá trị chưa hợp lệ',
+                style: textTheme.labelMedium?.copyWith(
+                  color: foregroundColor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Vui lòng kiểm tra lại giá trị ở ô nhập phía trên.',
+          style: textTheme.bodyMedium?.copyWith(color: foregroundColor),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildValidResult({
+    required TextTheme textTheme,
+    required Color foregroundColor,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        Expanded(
+          child: Semantics(
+            liveRegion: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Kết quả (${toUnit.name})',
+                  style: textTheme.labelMedium?.copyWith(
+                    color: foregroundColor,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  formattedOutput!,
+                  key: const Key('conversion_result_text'),
+                  style: textTheme.headlineMedium?.copyWith(
+                    color: foregroundColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        IconButton(
+          key: const Key('copy_result_button'),
+          tooltip: 'Sao chép kết quả',
+          onPressed: onCopyPressed,
+          color: foregroundColor,
+          icon: const Icon(Icons.copy_rounded),
+        ),
+        IconButton(
+          key: const Key('save_history_button'),
+          tooltip: 'Lưu vào lịch sử',
+          onPressed: onSavePressed,
+          color: foregroundColor,
+          icon: const Icon(Icons.bookmark_add_outlined),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmptyPrompt({
+    required TextTheme textTheme,
+    required Color foregroundColor,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          'Kết quả (${toUnit.name})',
+          style: textTheme.labelMedium?.copyWith(color: foregroundColor),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Nhập giá trị ở trên để xem kết quả ngay',
+          style: textTheme.bodyMedium?.copyWith(
+            color: foregroundColor.withValues(alpha: 0.85),
+          ),
+        ),
+      ],
     );
   }
 }

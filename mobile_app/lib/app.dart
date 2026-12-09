@@ -22,6 +22,9 @@ class QuickUnitConverterApp extends StatelessWidget {
         return MaterialApp(
           title: 'Đổi Đơn Vị Nhanh',
           debugShowCheckedModeBanner: false,
+          locale: const Locale('vi'),
+          supportedLocales: const <Locale>[Locale('vi')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
           themeMode: themeViewModel.themeMode,
