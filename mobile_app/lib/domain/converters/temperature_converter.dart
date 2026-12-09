@@ -46,10 +46,30 @@ final class TemperatureConverter implements UnitConverter {
   static const double _absoluteZeroKelvin = 0.0;
 
   static const List<QuickPreset> _presets = <QuickPreset>[
-    QuickPreset(label: 'Đóng băng', value: 0, unit: TemperatureUnits.celsius),
-    QuickPreset(label: 'Phòng mát', value: 25, unit: TemperatureUnits.celsius),
-    QuickPreset(label: 'Thân nhiệt', value: 37, unit: TemperatureUnits.celsius),
-    QuickPreset(label: 'Nước sôi', value: 100, unit: TemperatureUnits.celsius),
+    QuickPreset(
+      id: 'freezing',
+      label: 'Đóng băng',
+      value: 0,
+      unit: TemperatureUnits.celsius,
+    ),
+    QuickPreset(
+      id: 'roomTemp',
+      label: 'Phòng mát',
+      value: 25,
+      unit: TemperatureUnits.celsius,
+    ),
+    QuickPreset(
+      id: 'bodyTemp',
+      label: 'Thân nhiệt',
+      value: 37,
+      unit: TemperatureUnits.celsius,
+    ),
+    QuickPreset(
+      id: 'boiling',
+      label: 'Nước sôi',
+      value: 100,
+      unit: TemperatureUnits.celsius,
+    ),
   ];
 
   @override

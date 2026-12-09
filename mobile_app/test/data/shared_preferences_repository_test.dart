@@ -204,5 +204,27 @@ void main() {
       await repo.saveIsDarkMode(false);
       expect(await repo.loadIsDarkMode(), isFalse);
     });
+
+    test(
+      'persists, loads, and safely handles corrupt language preferences',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          'app_language_code_v1': 123,
+        });
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        final SharedPreferencesRepository repo = SharedPreferencesRepository(
+          preferences: prefs,
+          registry: registry,
+        );
+
+        expect(await repo.loadLanguageCode(), isNull);
+
+        await repo.saveLanguageCode('en');
+        expect(await repo.loadLanguageCode(), 'en');
+
+        await repo.saveLanguageCode('vi');
+        expect(await repo.loadLanguageCode(), 'vi');
+      },
+    );
   });
 }

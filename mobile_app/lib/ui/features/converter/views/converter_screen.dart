@@ -5,6 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
 import 'package:stocktaking_app/domain/models/quick_preset.dart';
 import 'package:stocktaking_app/domain/models/unit_category.dart';
+import 'package:stocktaking_app/l10n/generated/app_localizations.dart';
+import 'package:stocktaking_app/ui/core/l10n/app_language.dart';
+import 'package:stocktaking_app/ui/core/l10n/converter_localizer.dart';
+import 'package:stocktaking_app/ui/core/l10n/locale_view_model.dart';
 import 'package:stocktaking_app/ui/core/theme/theme_view_model.dart';
 import 'package:stocktaking_app/ui/features/converter/view_models/converter_view_model.dart';
 import 'package:stocktaking_app/ui/features/converter/widgets/category_selector.dart';
@@ -17,10 +21,12 @@ class ConverterScreen extends StatefulWidget {
     super.key,
     required this.viewModel,
     required this.themeViewModel,
+    required this.localeViewModel,
   });
 
   final ConverterViewModel viewModel;
   final ThemeViewModel themeViewModel;
+  final LocaleViewModel localeViewModel;
 
   @override
   State<ConverterScreen> createState() => _ConverterScreenState();
@@ -84,8 +90,8 @@ class _ConverterScreenState extends State<ConverterScreen> {
     _syncController(widget.viewModel.rawInput);
   }
 
-  Future<void> _handleCopyResult() async {
-    final String? output = widget.viewModel.formattedOutput;
+  Future<void> _handleCopyResult(ConverterLocalizer localizer) async {
+    final String? output = localizer.formatOutput(widget.viewModel.outcome);
     if (output == null) {
       return;
     }
@@ -93,15 +99,15 @@ class _ConverterScreenState extends State<ConverterScreen> {
     if (!mounted) {
       return;
     }
-    _showFeedback('Đã sao chép: $output');
+    _showFeedback(localizer.l10n.copiedFeedback(output));
   }
 
-  Future<void> _handleSaveHistory() async {
+  Future<void> _handleSaveHistory(AppLocalizations l10n) async {
     final bool saved = await widget.viewModel.saveCurrentToHistory();
     if (!mounted || !saved) {
       return;
     }
-    _showFeedback('Đã lưu vào lịch sử');
+    _showFeedback(l10n.savedToHistoryFeedback);
   }
 
   void _handlePresetSelected(QuickPreset preset) {
@@ -151,16 +157,24 @@ class _ConverterScreenState extends State<ConverterScreen> {
   Widget build(BuildContext context) {
     final Brightness brightness = Theme.of(context).brightness;
     final bool isDark = brightness == Brightness.dark;
+    final ConverterLocalizer localizer = ConverterLocalizer.of(context);
+    final AppLocalizations l10n = localizer.l10n;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Đổi Đơn Vị Nhanh'),
+        title: Text(l10n.appTitle),
         actions: <Widget>[
+          _LanguageMenuButton(
+            tooltip: l10n.changeLanguageTooltip,
+            activeLanguage: widget.localeViewModel.language,
+            onSelected: (AppLanguage language) => _runSafely(
+              () => widget.localeViewModel.selectLanguage(language),
+              contextLabel: 'selectLanguage',
+            ),
+          ),
           IconButton(
             key: const Key('toggle_theme_button'),
-            tooltip: isDark
-                ? 'Chuyển sang giao diện sáng'
-                : 'Chuyển sang giao diện tối',
+            tooltip: isDark ? l10n.switchToLightTheme : l10n.switchToDarkTheme,
             onPressed: () => _runSafely(
               () => widget.themeViewModel.toggleTheme(brightness),
               contextLabel: 'toggleTheme',
@@ -200,12 +214,20 @@ class _ConverterScreenState extends State<ConverterScreen> {
                         fromUnit: vm.fromUnit,
                         toUnit: vm.toUnit,
                         allowsSignedInput: vm.allowsSignedInput,
-                        formula: vm.formula,
-                        formattedOutput: vm.formattedOutput,
-                        errorMessage: vm.errorMessage,
+                        formula: localizer.formatFormula(
+                          rawFormula: vm.formula,
+                          fromUnit: vm.fromUnit,
+                          toUnit: vm.toUnit,
+                        ),
+                        formattedOutput: localizer.formatOutput(vm.outcome),
+                        errorMessage: localizer.errorMessage(
+                          vm.outcome,
+                          category: vm.selectedCategory,
+                          fromUnit: vm.fromUnit,
+                        ),
                         onInputChanged: vm.updateInput,
                         onInputSubmitted: () => _runSafely(
-                          _handleSaveHistory,
+                          () => _handleSaveHistory(l10n),
                           contextLabel: 'submitSaveHistory',
                         ),
                         onClearPressed: _handleClearInput,
@@ -213,11 +235,11 @@ class _ConverterScreenState extends State<ConverterScreen> {
                         onToUnitChanged: vm.selectToUnit,
                         onSwapPressed: vm.swapUnits,
                         onCopyPressed: () => _runSafely(
-                          _handleCopyResult,
+                          () => _handleCopyResult(localizer),
                           contextLabel: 'copyResult',
                         ),
                         onSavePressed: () => _runSafely(
-                          _handleSaveHistory,
+                          () => _handleSaveHistory(l10n),
                           contextLabel: 'saveHistory',
                         ),
                       ),
@@ -247,6 +269,51 @@ class _ConverterScreenState extends State<ConverterScreen> {
           },
         ),
       ),
+    );
+  }
+}
+
+class _LanguageMenuButton extends StatelessWidget {
+  const _LanguageMenuButton({
+    required this.tooltip,
+    required this.activeLanguage,
+    required this.onSelected,
+  });
+
+  final String tooltip;
+  final AppLanguage activeLanguage;
+  final ValueChanged<AppLanguage> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+
+    return PopupMenuButton<AppLanguage>(
+      key: const Key('change_language_button'),
+      tooltip: tooltip,
+      icon: const Icon(Icons.language_rounded),
+      onSelected: onSelected,
+      itemBuilder: (BuildContext context) {
+        return AppLanguage.values
+            .map(
+              (AppLanguage language) => PopupMenuItem<AppLanguage>(
+                key: Key('language_option_${language.languageCode}'),
+                value: language,
+                child: Row(
+                  children: <Widget>[
+                    Expanded(child: Text(language.nativeName)),
+                    if (language == activeLanguage)
+                      Icon(
+                        Icons.check_rounded,
+                        size: 18,
+                        color: colors.primary,
+                      ),
+                  ],
+                ),
+              ),
+            )
+            .toList(growable: false);
+      },
     );
   }
 }

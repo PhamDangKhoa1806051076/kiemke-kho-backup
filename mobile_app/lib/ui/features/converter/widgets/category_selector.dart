@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:stocktaking_app/domain/models/unit_category.dart';
+import 'package:stocktaking_app/ui/core/l10n/converter_localizer.dart';
 
 class CategorySelector extends StatelessWidget {
   const CategorySelector({
@@ -19,6 +20,7 @@ class CategorySelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final ConverterLocalizer localizer = ConverterLocalizer.of(context);
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -43,6 +45,7 @@ class CategorySelector extends StatelessWidget {
                 .map(
                   (UnitCategory category) => _buildSegment(
                     category: category,
+                    label: localizer.categoryLabel(category),
                     stacked: useStackedSegments,
                   ),
                 )
@@ -61,6 +64,7 @@ class CategorySelector extends StatelessWidget {
 
   ButtonSegment<UnitCategory> _buildSegment({
     required UnitCategory category,
+    required String label,
     required bool stacked,
   }) {
     final IconData iconData = _iconFor(category);
@@ -73,7 +77,7 @@ class CategorySelector extends StatelessWidget {
             Icon(iconData, size: 18),
             const SizedBox(height: 4),
             Text(
-              category.label,
+              label,
               textAlign: TextAlign.center,
               softWrap: true,
               maxLines: 2,
@@ -87,7 +91,7 @@ class CategorySelector extends StatelessWidget {
       value: category,
       icon: Icon(iconData, size: 18),
       label: Text(
-        category.label,
+        label,
         textAlign: TextAlign.center,
         maxLines: 1,
         softWrap: false,
