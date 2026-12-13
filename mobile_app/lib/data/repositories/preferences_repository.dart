@@ -77,6 +77,8 @@ final class SharedPreferencesRepository
   static const String _darkModeKey = 'is_dark_mode_v1';
   static const String _languageCodeKey = 'app_language_code_v1';
   static const int maxHistoryItems = 10;
+  static final Map<String, UnitCategory> _categoriesByName = UnitCategory.values
+      .asNameMap();
 
   final SharedPreferences _preferences;
   final ConverterRegistry _registry;
@@ -116,9 +118,6 @@ final class SharedPreferencesRepository
       for (final ConversionHistoryEntry entry in entries) {
         if (encoded.length >= maxHistoryItems) {
           break;
-        }
-        if (!entry.hasFiniteValues) {
-          continue;
         }
         final String? json = _encodeEntry(entry);
         if (json != null) {
@@ -209,7 +208,10 @@ final class SharedPreferencesRepository
         return null;
       }
 
-      final UnitCategory? category = _findCategory(raw['category']);
+      final Object? rawCategory = raw['category'];
+      final UnitCategory? category = rawCategory is String
+          ? _categoriesByName[rawCategory]
+          : null;
       if (category == null) {
         return null;
       }
@@ -267,18 +269,6 @@ final class SharedPreferencesRepository
     } on ArgumentError {
       return null;
     }
-  }
-
-  UnitCategory? _findCategory(Object? rawName) {
-    if (rawName is! String) {
-      return null;
-    }
-    for (final UnitCategory category in UnitCategory.values) {
-      if (category.name == rawName) {
-        return category;
-      }
-    }
-    return null;
   }
 
   MeasurementUnit? _findUnitById(List<MeasurementUnit> units, String id) {

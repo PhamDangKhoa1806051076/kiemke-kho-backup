@@ -95,6 +95,8 @@ void main() {
 
         expect(viewModel.history.length, ConverterViewModel.maxHistoryEntries);
         expect(viewModel.history.first.inputValue, 12);
+        expect(identical(viewModel.history, viewModel.history), isTrue);
+        expect(() => viewModel.history.clear(), throwsUnsupportedError);
 
         // Re-saving an existing conversion moves it to the top without duplicating.
         viewModel.updateInput('10');

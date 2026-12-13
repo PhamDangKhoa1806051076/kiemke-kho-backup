@@ -11,18 +11,32 @@ final class ThemeViewModel extends ChangeNotifier {
   ThemeMode get themeMode => _themeMode;
 
   Future<void> initialize() async {
-    final bool? savedDarkMode = await _repository.loadIsDarkMode();
-    if (savedDarkMode == null) {
-      return;
+    try {
+      final bool? savedDarkMode = await _repository.loadIsDarkMode();
+      if (savedDarkMode == null) {
+        return;
+      }
+      final ThemeMode nextMode = savedDarkMode
+          ? ThemeMode.dark
+          : ThemeMode.light;
+      if (nextMode == _themeMode) {
+        return;
+      }
+      _themeMode = nextMode;
+      notifyListeners();
+    } catch (error, stackTrace) {
+      debugPrint('ThemeViewModel.initialize failed: $error\n$stackTrace');
     }
-    _themeMode = savedDarkMode ? ThemeMode.dark : ThemeMode.light;
-    notifyListeners();
   }
 
   Future<void> toggleTheme(Brightness currentBrightness) async {
     final bool nextIsDark = currentBrightness != Brightness.dark;
     _themeMode = nextIsDark ? ThemeMode.dark : ThemeMode.light;
     notifyListeners();
-    await _repository.saveIsDarkMode(nextIsDark);
+    try {
+      await _repository.saveIsDarkMode(nextIsDark);
+    } catch (error, stackTrace) {
+      debugPrint('ThemeViewModel.toggleTheme failed: $error\n$stackTrace');
+    }
   }
 }

@@ -52,8 +52,7 @@ final class ConverterViewModel extends ChangeNotifier {
 
   ConversionOutcome? get outcome => _outcome;
 
-  List<ConversionHistoryEntry> get history =>
-      List<ConversionHistoryEntry>.unmodifiable(_history);
+  List<ConversionHistoryEntry> get history => _history;
 
   bool get allowsSignedInput => _selectedCategory == UnitCategory.temperature;
 
@@ -146,6 +145,9 @@ final class ConverterViewModel extends ChangeNotifier {
   }
 
   void swapUnits() {
+    if (_fromUnit == _toUnit) {
+      return;
+    }
     final MeasurementUnit previousFrom = _fromUnit;
     _fromUnit = _toUnit;
     _toUnit = previousFrom;
@@ -207,14 +209,19 @@ final class ConverterViewModel extends ChangeNotifier {
           : trimmedInput,
     );
 
-    final List<ConversionHistoryEntry> updated = <ConversionHistoryEntry>[
+    final List<ConversionHistoryEntry> nextEntries = <ConversionHistoryEntry>[
       entry,
-      ..._history.where(
-        (ConversionHistoryEntry item) => !_isSameConversion(item, entry),
-      ),
-    ].take(maxHistoryEntries).toList(growable: false);
+    ];
+    for (final ConversionHistoryEntry item in _history) {
+      if (nextEntries.length >= maxHistoryEntries) {
+        break;
+      }
+      if (!_isSameConversion(item, entry)) {
+        nextEntries.add(item);
+      }
+    }
 
-    _history = updated;
+    _history = List<ConversionHistoryEntry>.unmodifiable(nextEntries);
     notifyListeners();
     await _persistHistory();
     return true;
