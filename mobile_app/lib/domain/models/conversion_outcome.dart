@@ -71,6 +71,7 @@ final class ConversionHistoryEntry {
     required this.toUnit,
     required this.timestamp,
     this.rawInput,
+    this.isPinned = false,
   });
 
   final UnitCategory category;
@@ -80,8 +81,22 @@ final class ConversionHistoryEntry {
   final MeasurementUnit toUnit;
   final DateTime timestamp;
   final String? rawInput;
+  final bool isPinned;
 
   bool get hasFiniteValues => inputValue.isFinite && outputValue.isFinite;
+
+  ConversionHistoryEntry copyWith({bool? isPinned}) {
+    return ConversionHistoryEntry(
+      category: category,
+      inputValue: inputValue,
+      fromUnit: fromUnit,
+      outputValue: outputValue,
+      toUnit: toUnit,
+      timestamp: timestamp,
+      rawInput: rawInput,
+      isPinned: isPinned ?? this.isPinned,
+    );
+  }
 
   @override
   bool operator ==(Object other) {
@@ -93,7 +108,8 @@ final class ConversionHistoryEntry {
             outputValue == other.outputValue &&
             toUnit == other.toUnit &&
             timestamp == other.timestamp &&
-            rawInput == other.rawInput;
+            rawInput == other.rawInput &&
+            isPinned == other.isPinned;
   }
 
   @override
@@ -105,5 +121,6 @@ final class ConversionHistoryEntry {
     toUnit,
     timestamp,
     rawInput,
+    isPinned,
   );
 }

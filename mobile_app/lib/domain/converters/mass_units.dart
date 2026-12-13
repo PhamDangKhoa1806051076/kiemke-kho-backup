@@ -7,9 +7,18 @@ import 'package:stocktaking_app/domain/models/unit_category.dart';
 final class MassUnits {
   const MassUnits._();
 
+  static const double _gramsPerMilligram = 0.001;
   static const double _gramsPerKilogram = 1000.0;
   static const double _gramsPerTon = 1000000.0;
   static const double _gramsPerPound = 453.59237;
+  static const double _gramsPerOunce = 28.349523125;
+
+  static const MeasurementUnit milligram = MeasurementUnit(
+    id: 'milligram',
+    name: 'Miligram',
+    symbol: 'mg',
+    category: UnitCategory.mass,
+  );
 
   static const MeasurementUnit gram = MeasurementUnit(
     id: 'gram',
@@ -39,18 +48,29 @@ final class MassUnits {
     category: UnitCategory.mass,
   );
 
+  static const MeasurementUnit ounce = MeasurementUnit(
+    id: 'ounce',
+    name: 'Ounce',
+    symbol: 'oz',
+    category: UnitCategory.mass,
+  );
+
   static const List<MeasurementUnit> all = <MeasurementUnit>[
+    milligram,
     gram,
     kilogram,
     ton,
     pound,
+    ounce,
   ];
 
   static const Map<String, double> toGramFactors = <String, double>{
+    'milligram': _gramsPerMilligram,
     'gram': 1.0,
     'kilogram': _gramsPerKilogram,
     'ton': _gramsPerTon,
     'pound': _gramsPerPound,
+    'ounce': _gramsPerOunce,
   };
 
   static const List<QuickPreset> presets = <QuickPreset>[

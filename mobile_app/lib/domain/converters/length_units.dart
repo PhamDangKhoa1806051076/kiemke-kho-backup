@@ -7,9 +7,18 @@ import 'package:stocktaking_app/domain/models/unit_category.dart';
 final class LengthUnits {
   const LengthUnits._();
 
+  static const double _metersPerMillimeter = 0.001;
   static const double _metersPerCentimeter = 0.01;
   static const double _metersPerKilometer = 1000.0;
   static const double _metersPerInch = 0.0254;
+  static const double _metersPerFoot = 0.3048;
+
+  static const MeasurementUnit millimeter = MeasurementUnit(
+    id: 'millimeter',
+    name: 'Milimet',
+    symbol: 'mm',
+    category: UnitCategory.length,
+  );
 
   static const MeasurementUnit centimeter = MeasurementUnit(
     id: 'centimeter',
@@ -39,18 +48,29 @@ final class LengthUnits {
     category: UnitCategory.length,
   );
 
+  static const MeasurementUnit foot = MeasurementUnit(
+    id: 'foot',
+    name: 'Foot',
+    symbol: 'ft',
+    category: UnitCategory.length,
+  );
+
   static const List<MeasurementUnit> all = <MeasurementUnit>[
+    millimeter,
     centimeter,
     meter,
     kilometer,
     inch,
+    foot,
   ];
 
   static const Map<String, double> toMeterFactors = <String, double>{
+    'millimeter': _metersPerMillimeter,
     'centimeter': _metersPerCentimeter,
     'meter': 1.0,
     'kilometer': _metersPerKilometer,
     'inch': _metersPerInch,
+    'foot': _metersPerFoot,
   };
 
   static const List<QuickPreset> presets = <QuickPreset>[

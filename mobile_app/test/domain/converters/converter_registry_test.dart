@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stocktaking_app/domain/converters/area_units.dart';
 import 'package:stocktaking_app/domain/converters/converter_registry.dart';
 import 'package:stocktaking_app/domain/converters/length_units.dart';
 import 'package:stocktaking_app/domain/converters/temperature_converter.dart';
 import 'package:stocktaking_app/domain/converters/unit_converter.dart';
+import 'package:stocktaking_app/domain/converters/volume_units.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
 import 'package:stocktaking_app/domain/models/unit_category.dart';
 
@@ -14,29 +16,51 @@ void main() {
       registry = ConverterRegistry.standard();
     });
 
-    test('registers temperature, mass, and length converters by default', () {
+    test('registers all five standard unit categories by default', () {
       expect(registry.categories, const <UnitCategory>[
         UnitCategory.temperature,
         UnitCategory.mass,
         UnitCategory.length,
+        UnitCategory.area,
+        UnitCategory.volume,
       ]);
-      expect(
-        registry.converterFor(UnitCategory.temperature).category,
-        UnitCategory.temperature,
-      );
-      expect(
-        registry.converterFor(UnitCategory.mass).category,
-        UnitCategory.mass,
-      );
-      expect(
-        registry.converterFor(UnitCategory.length).category,
-        UnitCategory.length,
-      );
+      for (final UnitCategory category in registry.categories) {
+        expect(registry.converterFor(category).category, category);
+      }
       expect(identical(registry.categories, registry.categories), isTrue);
       expect(
         () => registry.categories.add(UnitCategory.temperature),
         throwsUnsupportedError,
       );
+    });
+
+    test('computes conversions to all other units in a category cleanly', () {
+      final List<ConversionSuccess> areaResults = registry.convertToOtherUnits(
+        category: UnitCategory.area,
+        value: 1,
+        from: AreaUnits.squareMeter,
+        excludeUnit: AreaUnits.squareCentimeter,
+      );
+      expect(areaResults.map((ConversionSuccess item) => item.toUnit), <Object>[
+        AreaUnits.hectare,
+        AreaUnits.squareKilometer,
+      ]);
+      expect(areaResults[0].outputValue, closeTo(0.0001, 1e-12));
+      expect(areaResults[1].outputValue, closeTo(0.000001, 1e-12));
+
+      final List<ConversionSuccess> volumeResults = registry
+          .convertToOtherUnits(
+            category: UnitCategory.volume,
+            value: 1,
+            from: VolumeUnits.liter,
+            excludeUnit: VolumeUnits.milliliter,
+          );
+      expect(
+        volumeResults.map((ConversionSuccess item) => item.toUnit),
+        <Object>[VolumeUnits.cubicMeter, VolumeUnits.gallon],
+      );
+      expect(volumeResults[0].outputValue, closeTo(0.001, 1e-12));
+      expect(volumeResults[1].outputValue, closeTo(0.264172052, 1e-8));
     });
 
     test('parses raw text input and delegates conversion cleanly', () {

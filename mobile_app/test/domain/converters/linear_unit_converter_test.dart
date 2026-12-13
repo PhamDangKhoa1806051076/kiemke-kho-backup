@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stocktaking_app/domain/converters/area_units.dart';
 import 'package:stocktaking_app/domain/converters/length_units.dart';
 import 'package:stocktaking_app/domain/converters/linear_unit_converter.dart';
 import 'package:stocktaking_app/domain/converters/mass_units.dart';
 import 'package:stocktaking_app/domain/converters/temperature_converter.dart';
 import 'package:stocktaking_app/domain/converters/unit_converter.dart';
+import 'package:stocktaking_app/domain/converters/volume_units.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
 import 'package:stocktaking_app/domain/models/measurement_unit.dart';
 import 'package:stocktaking_app/domain/models/quick_preset.dart';
@@ -43,6 +45,20 @@ void main() {
         (lbToKg as ConversionSuccess).outputValue,
         closeTo(0.45359237, 1e-8),
       );
+
+      final ConversionOutcome gToMg = massConverter.convert(
+        value: 2,
+        from: MassUnits.gram,
+        to: MassUnits.milligram,
+      );
+      expect((gToMg as ConversionSuccess).outputValue, closeTo(2000.0, 1e-9));
+
+      final ConversionOutcome lbToOz = massConverter.convert(
+        value: 1,
+        from: MassUnits.pound,
+        to: MassUnits.ounce,
+      );
+      expect((lbToOz as ConversionSuccess).outputValue, closeTo(16.0, 1e-9));
     });
 
     test('rejects negative mass values including -0.0', () {
@@ -127,6 +143,20 @@ void main() {
         to: LengthUnits.meter,
       );
       expect((kmToM as ConversionSuccess).outputValue, closeTo(1500.0, 1e-9));
+
+      final ConversionOutcome mToMm = lengthConverter.convert(
+        value: 1.5,
+        from: LengthUnits.meter,
+        to: LengthUnits.millimeter,
+      );
+      expect((mToMm as ConversionSuccess).outputValue, closeTo(1500.0, 1e-9));
+
+      final ConversionOutcome ftToIn = lengthConverter.convert(
+        value: 1,
+        from: LengthUnits.foot,
+        to: LengthUnits.inch,
+      );
+      expect((ftToIn as ConversionSuccess).outputValue, closeTo(12.0, 1e-9));
     });
 
     test(
@@ -218,6 +248,98 @@ void main() {
       final UnitConverter converter = MassUnits.createConverter();
       expect(() => converter.units.add(MassUnits.gram), throwsUnsupportedError);
       expect(() => converter.presets.clear(), throwsUnsupportedError);
+    });
+  });
+
+  group('Area converter', () {
+    late UnitConverter areaConverter;
+
+    setUp(() {
+      areaConverter = AreaUnits.createConverter();
+    });
+
+    test('converts between cm², m², ha, and km² accurately', () {
+      final ConversionOutcome m2ToCm2 = areaConverter.convert(
+        value: 2,
+        from: AreaUnits.squareMeter,
+        to: AreaUnits.squareCentimeter,
+      );
+      expect(
+        (m2ToCm2 as ConversionSuccess).outputValue,
+        closeTo(20000.0, 1e-9),
+      );
+
+      final ConversionOutcome haToM2 = areaConverter.convert(
+        value: 1,
+        from: AreaUnits.hectare,
+        to: AreaUnits.squareMeter,
+      );
+      expect((haToM2 as ConversionSuccess).outputValue, closeTo(10000.0, 1e-9));
+
+      final ConversionOutcome km2ToHa = areaConverter.convert(
+        value: 1,
+        from: AreaUnits.squareKilometer,
+        to: AreaUnits.hectare,
+      );
+      expect((km2ToHa as ConversionSuccess).outputValue, closeTo(100.0, 1e-9));
+    });
+
+    test('rejects negative area values', () {
+      final ConversionOutcome negative = areaConverter.convert(
+        value: -1,
+        from: AreaUnits.squareMeter,
+        to: AreaUnits.squareCentimeter,
+      );
+      expect(
+        (negative as ConversionFailure).errorType,
+        ConversionErrorType.negativeNotAllowed,
+      );
+    });
+  });
+
+  group('Volume converter', () {
+    late UnitConverter volumeConverter;
+
+    setUp(() {
+      volumeConverter = VolumeUnits.createConverter();
+    });
+
+    test('converts between mL, L, m³, and gal accurately', () {
+      final ConversionOutcome lToMl = volumeConverter.convert(
+        value: 2.5,
+        from: VolumeUnits.liter,
+        to: VolumeUnits.milliliter,
+      );
+      expect((lToMl as ConversionSuccess).outputValue, closeTo(2500.0, 1e-9));
+
+      final ConversionOutcome m3ToL = volumeConverter.convert(
+        value: 1,
+        from: VolumeUnits.cubicMeter,
+        to: VolumeUnits.liter,
+      );
+      expect((m3ToL as ConversionSuccess).outputValue, closeTo(1000.0, 1e-9));
+
+      final ConversionOutcome galToL = volumeConverter.convert(
+        value: 1,
+        from: VolumeUnits.gallon,
+        to: VolumeUnits.liter,
+      );
+      expect(
+        (galToL as ConversionSuccess).outputValue,
+        closeTo(3.785411784, 1e-9),
+      );
+    });
+
+    test('rejects negative volume values', () {
+      final ConversionOutcome negative = volumeConverter.convert(
+        value: -5,
+        from: VolumeUnits.liter,
+        to: VolumeUnits.milliliter,
+      );
+      expect(
+        (negative as ConversionFailure).errorType,
+        ConversionErrorType.negativeNotAllowed,
+      );
     });
   });
 }
