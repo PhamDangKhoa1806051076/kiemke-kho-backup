@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stocktaking_app/data/repositories/preferences_repository.dart';
+import 'package:stocktaking_app/domain/converters/area_units.dart';
 import 'package:stocktaking_app/domain/converters/converter_registry.dart';
 import 'package:stocktaking_app/domain/converters/length_units.dart';
 import 'package:stocktaking_app/domain/converters/mass_units.dart';
 import 'package:stocktaking_app/domain/converters/temperature_converter.dart';
+import 'package:stocktaking_app/domain/converters/volume_units.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
 import 'package:stocktaking_app/domain/models/unit_category.dart';
 import 'package:stocktaking_app/ui/features/converter/view_models/converter_view_model.dart';
@@ -293,5 +295,102 @@ void main() {
         expect(resilientVm.history, isEmpty);
       },
     );
+
+    test(
+      'persists and restores last converter selection across launches',
+      () async {
+        final InMemoryPreferencesRepository repo =
+            InMemoryPreferencesRepository();
+        final ConverterViewModel firstSession = ConverterViewModel(
+          registry: ConverterRegistry.standard(),
+          historyRepository: repo,
+          selectionRepository: repo,
+          clock: () => fakeNow,
+        );
+
+        firstSession.selectCategory(UnitCategory.volume);
+        firstSession.selectFromUnit(VolumeUnits.cubicMeter);
+        firstSession.selectToUnit(VolumeUnits.gallon);
+        await Future<void>.delayed(Duration.zero);
+
+        final ConverterViewModel secondSession = ConverterViewModel(
+          registry: ConverterRegistry.standard(),
+          historyRepository: repo,
+          selectionRepository: repo,
+          clock: () => fakeNow,
+        );
+        await secondSession.initialize();
+
+        expect(secondSession.selectedCategory, UnitCategory.volume);
+        expect(secondSession.fromUnit, VolumeUnits.cubicMeter);
+        expect(secondSession.toUnit, VolumeUnits.gallon);
+      },
+    );
+
+    test('computes live alternative conversions for remaining units in active category', () {
+      viewModel.selectCategory(UnitCategory.area);
+      viewModel.updateInput('1');
+
+      // Default is m² -> cm²; alternatives should include ha and km².
+      expect(viewModel.alternativeConversions.length, 2);
+      expect(
+        viewModel.alternativeConversions.map(
+          (ConversionSuccess item) => item.toUnit,
+        ),
+        <Object>[AreaUnits.hectare, AreaUnits.squareKilometer],
+      );
+
+      viewModel.updateInput('invalid');
+      expect(viewModel.alternativeConversions, isEmpty);
+
+      viewModel.clearInput();
+      expect(viewModel.alternativeConversions, isEmpty);
+    });
+
+    test('pins history items, protects them from unpinned eviction/clear, and supports undo restore', () async {
+      viewModel.updateInput('0');
+      await viewModel.saveCurrentToHistory();
+      viewModel.updateInput('100');
+      await viewModel.saveCurrentToHistory();
+
+      // Pin the older entry ("0 °C") which is currently at index 1.
+      await viewModel.toggleHistoryPin(1);
+      expect(viewModel.history.first.inputValue, 0);
+      expect(viewModel.history.first.isPinned, isTrue);
+      expect(viewModel.history[1].inputValue, 100);
+      expect(viewModel.history[1].isPinned, isFalse);
+
+      // Save 10 more entries: the pinned entry remains protected at the top.
+      for (int i = 1; i <= 10; i++) {
+        viewModel.updateInput('$i');
+        await viewModel.saveCurrentToHistory();
+      }
+      expect(viewModel.history.length, ConverterViewModel.maxHistoryEntries);
+      expect(viewModel.history.first.inputValue, 0);
+      expect(viewModel.history.first.isPinned, isTrue);
+
+      // Clear unpinned keeps pinned items and returns previous snapshot for undo.
+      final List<ConversionHistoryEntry> beforeClear = await viewModel
+          .clearHistory();
+      expect(beforeClear.length, ConverterViewModel.maxHistoryEntries);
+      expect(viewModel.history.length, 1);
+      expect(viewModel.history.single.isPinned, isTrue);
+
+      await viewModel.restoreHistorySnapshot(beforeClear);
+      expect(viewModel.history.length, ConverterViewModel.maxHistoryEntries);
+
+      // Removing an item returns it; clearHistory(includePinned: true) empties all.
+      final ConversionHistoryEntry? removed = await viewModel.removeHistoryAt(
+        1,
+      );
+      expect(removed, isNotNull);
+      expect(
+        viewModel.history.length,
+        ConverterViewModel.maxHistoryEntries - 1,
+      );
+
+      await viewModel.clearHistory(includePinned: true);
+      expect(viewModel.history, isEmpty);
+    });
   });
 }

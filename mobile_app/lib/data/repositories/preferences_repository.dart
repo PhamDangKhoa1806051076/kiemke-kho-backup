@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stocktaking_app/domain/converters/converter_registry.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
+import 'package:stocktaking_app/domain/models/converter_selection.dart';
 import 'package:stocktaking_app/domain/models/measurement_unit.dart';
 import 'package:stocktaking_app/domain/models/unit_category.dart';
 
@@ -25,14 +26,22 @@ abstract interface class LocalePreferenceRepository {
   Future<void> saveLanguageCode(String languageCode);
 }
 
+abstract interface class ConverterSelectionRepository {
+  Future<ConverterSelection?> loadSelection();
+
+  Future<void> saveSelection(ConverterSelection selection);
+}
+
 final class InMemoryPreferencesRepository
     implements
         ConversionHistoryRepository,
         ThemePreferenceRepository,
-        LocalePreferenceRepository {
+        LocalePreferenceRepository,
+        ConverterSelectionRepository {
   List<ConversionHistoryEntry> _history = const <ConversionHistoryEntry>[];
   bool? _isDarkMode;
   String? _languageCode;
+  ConverterSelection? _selection;
 
   @override
   Future<List<ConversionHistoryEntry>> loadHistory() async => _history;
@@ -61,13 +70,22 @@ final class InMemoryPreferencesRepository
   Future<void> saveLanguageCode(String languageCode) async {
     _languageCode = languageCode;
   }
+
+  @override
+  Future<ConverterSelection?> loadSelection() async => _selection;
+
+  @override
+  Future<void> saveSelection(ConverterSelection selection) async {
+    _selection = selection;
+  }
 }
 
 final class SharedPreferencesRepository
     implements
         ConversionHistoryRepository,
         ThemePreferenceRepository,
-        LocalePreferenceRepository {
+        LocalePreferenceRepository,
+        ConverterSelectionRepository {
   SharedPreferencesRepository({
     required this._preferences,
     required this._registry,
@@ -76,6 +94,7 @@ final class SharedPreferencesRepository
   static const String _historyKey = 'conversion_history_v1';
   static const String _darkModeKey = 'is_dark_mode_v1';
   static const String _languageCodeKey = 'app_language_code_v1';
+  static const String _selectionKey = 'converter_selection_v1';
   static const int maxHistoryItems = 10;
   static final Map<String, UnitCategory> _categoriesByName = UnitCategory.values
       .asNameMap();
@@ -176,6 +195,65 @@ final class SharedPreferencesRepository
     }
   }
 
+  @override
+  Future<ConverterSelection?> loadSelection() async {
+    try {
+      final Object? rawValue = _preferences.get(_selectionKey);
+      if (rawValue is! String || rawValue.trim().isEmpty) {
+        return null;
+      }
+      final Object? decoded = jsonDecode(rawValue);
+      if (decoded is! Map<String, dynamic>) {
+        return null;
+      }
+      final Object? rawCategory = decoded['category'];
+      final UnitCategory? category = rawCategory is String
+          ? _categoriesByName[rawCategory]
+          : null;
+      final Object? fromId = decoded['fromUnitId'];
+      final Object? toId = decoded['toUnitId'];
+      if (category == null || fromId is! String || toId is! String) {
+        return null;
+      }
+      final List<MeasurementUnit> units = _registry
+          .converterFor(category)
+          .units;
+      final MeasurementUnit? fromUnit = _findUnitById(units, fromId);
+      final MeasurementUnit? toUnit = _findUnitById(units, toId);
+      if (fromUnit == null || toUnit == null || fromUnit == toUnit) {
+        return null;
+      }
+      return ConverterSelection(
+        category: category,
+        fromUnit: fromUnit,
+        toUnit: toUnit,
+      );
+    } on FormatException {
+      return null;
+    } on TypeError {
+      return null;
+    } on ArgumentError {
+      return null;
+    } catch (error, stackTrace) {
+      _logStorageError('loadSelection', error, stackTrace);
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveSelection(ConverterSelection selection) async {
+    try {
+      final String encoded = jsonEncode(<String, Object>{
+        'category': selection.category.name,
+        'fromUnitId': selection.fromUnit.id,
+        'toUnitId': selection.toUnit.id,
+      });
+      await _preferences.setString(_selectionKey, encoded);
+    } catch (error, stackTrace) {
+      _logStorageError('saveSelection', error, stackTrace);
+    }
+  }
+
   String? _encodeEntry(ConversionHistoryEntry entry) {
     if (!entry.hasFiniteValues) {
       return null;
@@ -193,6 +271,9 @@ final class SharedPreferencesRepository
       final String? rawInput = entry.rawInput?.trim();
       if (rawInput != null && rawInput.isNotEmpty) {
         payload['rawInput'] = rawInput;
+      }
+      if (entry.isPinned) {
+        payload['isPinned'] = true;
       }
       return jsonEncode(payload);
     } catch (error, stackTrace) {
@@ -261,6 +342,7 @@ final class SharedPreferencesRepository
         toUnit: toUnit,
         timestamp: timestamp,
         rawInput: rawInput,
+        isPinned: raw['isPinned'] == true,
       );
     } on FormatException {
       return null;

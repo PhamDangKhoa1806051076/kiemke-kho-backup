@@ -1,10 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stocktaking_app/data/repositories/preferences_repository.dart';
+import 'package:stocktaking_app/domain/converters/area_units.dart';
 import 'package:stocktaking_app/domain/converters/converter_registry.dart';
 import 'package:stocktaking_app/domain/converters/mass_units.dart';
 import 'package:stocktaking_app/domain/converters/temperature_converter.dart';
+import 'package:stocktaking_app/domain/converters/volume_units.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
+import 'package:stocktaking_app/domain/models/converter_selection.dart';
 import 'package:stocktaking_app/domain/models/unit_category.dart';
 
 void main() {
@@ -224,6 +227,82 @@ void main() {
 
         await repo.saveLanguageCode('vi');
         expect(await repo.loadLanguageCode(), 'vi');
+      },
+    );
+
+    test(
+      'persists pinned history flag and defaults legacy entries to unpinned',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          'conversion_history_v1': <String>[
+            '{"category":"mass","inputValue":1,"fromUnitId":"kilogram","outputValue":1000,"toUnitId":"gram","timestamp":"2026-12-08T10:00:00.000"}',
+          ],
+        });
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        final SharedPreferencesRepository repo = SharedPreferencesRepository(
+          preferences: prefs,
+          registry: registry,
+        );
+
+        final List<ConversionHistoryEntry> legacy = await repo.loadHistory();
+        expect(legacy.single.isPinned, isFalse);
+
+        final ConversionHistoryEntry pinnedEntry = legacy.single.copyWith(
+          isPinned: true,
+        );
+        await repo.saveHistory(<ConversionHistoryEntry>[pinnedEntry]);
+
+        final List<ConversionHistoryEntry> reloaded = await repo.loadHistory();
+        expect(reloaded.single.isPinned, isTrue);
+      },
+    );
+
+    test(
+      'persists and validates converter selection across categories',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        SharedPreferences prefs = await SharedPreferences.getInstance();
+        SharedPreferencesRepository repo = SharedPreferencesRepository(
+          preferences: prefs,
+          registry: registry,
+        );
+
+        expect(await repo.loadSelection(), isNull);
+
+        const ConverterSelection selection = ConverterSelection(
+          category: UnitCategory.volume,
+          fromUnit: VolumeUnits.cubicMeter,
+          toUnit: VolumeUnits.liter,
+        );
+        await repo.saveSelection(selection);
+        expect(await repo.loadSelection(), selection);
+
+        // Corrupt / cross-category / identical unit selections return null safely.
+        for (final Object corruptPayload in <Object>[
+          123,
+          '{bad json',
+          '{"category":"unknown","fromUnitId":"liter","toUnitId":"milliliter"}',
+          '{"category":"area","fromUnitId":"liter","toUnitId":"squareMeter"}',
+          '{"category":"area","fromUnitId":"squareMeter","toUnitId":"squareMeter"}',
+        ]) {
+          SharedPreferences.setMockInitialValues(<String, Object>{
+            'converter_selection_v1': corruptPayload,
+          });
+          prefs = await SharedPreferences.getInstance();
+          repo = SharedPreferencesRepository(
+            preferences: prefs,
+            registry: registry,
+          );
+          expect(await repo.loadSelection(), isNull);
+        }
+
+        const ConverterSelection areaSelection = ConverterSelection(
+          category: UnitCategory.area,
+          fromUnit: AreaUnits.hectare,
+          toUnit: AreaUnits.squareMeter,
+        );
+        await repo.saveSelection(areaSelection);
+        expect(await repo.loadSelection(), areaSelection);
       },
     );
   });

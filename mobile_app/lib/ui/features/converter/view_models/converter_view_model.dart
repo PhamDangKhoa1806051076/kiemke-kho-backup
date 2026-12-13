@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:stocktaking_app/data/repositories/preferences_repository.dart';
 import 'package:stocktaking_app/domain/converters/converter_registry.dart';
 import 'package:stocktaking_app/domain/converters/unit_converter.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
+import 'package:stocktaking_app/domain/models/converter_selection.dart';
 import 'package:stocktaking_app/domain/models/measurement_unit.dart';
 import 'package:stocktaking_app/domain/models/quick_preset.dart';
 import 'package:stocktaking_app/domain/models/unit_category.dart';
@@ -14,6 +17,7 @@ final class ConverterViewModel extends ChangeNotifier {
   ConverterViewModel({
     required this._registry,
     required this._historyRepository,
+    this._selectionRepository,
     Clock? clock,
   }) : _clock = clock ?? DateTime.now {
     final UnitConverter initialConverter = _registry.converterFor(
@@ -27,6 +31,7 @@ final class ConverterViewModel extends ChangeNotifier {
 
   final ConverterRegistry _registry;
   final ConversionHistoryRepository _historyRepository;
+  final ConverterSelectionRepository? _selectionRepository;
   final Clock _clock;
 
   UnitCategory _selectedCategory = UnitCategory.temperature;
@@ -34,6 +39,7 @@ final class ConverterViewModel extends ChangeNotifier {
   late MeasurementUnit _toUnit;
   String _rawInput = '';
   ConversionOutcome? _outcome;
+  List<ConversionSuccess> _alternativeConversions = const <ConversionSuccess>[];
   List<ConversionHistoryEntry> _history = const <ConversionHistoryEntry>[];
 
   UnitCategory get selectedCategory => _selectedCategory;
@@ -52,7 +58,15 @@ final class ConverterViewModel extends ChangeNotifier {
 
   ConversionOutcome? get outcome => _outcome;
 
+  List<ConversionSuccess> get alternativeConversions => _alternativeConversions;
+
   List<ConversionHistoryEntry> get history => _history;
+
+  bool get hasUnpinnedHistory =>
+      _history.any((ConversionHistoryEntry entry) => !entry.isPinned);
+
+  bool get hasPinnedHistory =>
+      _history.any((ConversionHistoryEntry entry) => entry.isPinned);
 
   bool get allowsSignedInput => _selectedCategory == UnitCategory.temperature;
 
@@ -81,19 +95,51 @@ final class ConverterViewModel extends ChangeNotifier {
       _registry.converterFor(_selectedCategory);
 
   Future<void> initialize() async {
+    await Future.wait<void>(<Future<void>>[
+      _loadInitialHistory(),
+      _loadInitialSelection(),
+    ]);
+    notifyListeners();
+  }
+
+  Future<void> _loadInitialHistory() async {
     try {
       final List<ConversionHistoryEntry> loaded = await _historyRepository
           .loadHistory();
-      _history = List<ConversionHistoryEntry>.unmodifiable(
-        loaded
-            .where((ConversionHistoryEntry entry) => entry.hasFiniteValues)
-            .take(maxHistoryEntries),
-      );
+      _history = _normalizeHistory(loaded);
     } catch (error, stackTrace) {
       debugPrint('ConverterViewModel.initialize failed: $error\n$stackTrace');
       _history = const <ConversionHistoryEntry>[];
     }
-    notifyListeners();
+  }
+
+  Future<void> _loadInitialSelection() async {
+    final ConverterSelectionRepository? repository = _selectionRepository;
+    if (repository == null) {
+      return;
+    }
+    try {
+      final ConverterSelection? saved = await repository.loadSelection();
+      if (saved == null) {
+        return;
+      }
+      final List<MeasurementUnit> units = _registry
+          .converterFor(saved.category)
+          .units;
+      if (!units.contains(saved.fromUnit) ||
+          !units.contains(saved.toUnit) ||
+          saved.fromUnit == saved.toUnit) {
+        return;
+      }
+      _selectedCategory = saved.category;
+      _fromUnit = saved.fromUnit;
+      _toUnit = saved.toUnit;
+      _recompute();
+    } catch (error, stackTrace) {
+      debugPrint(
+        'ConverterViewModel._loadInitialSelection failed: $error\n$stackTrace',
+      );
+    }
   }
 
   void selectCategory(UnitCategory category) {
@@ -112,10 +158,12 @@ final class ConverterViewModel extends ChangeNotifier {
         _startsWithNegativeSign(_rawInput)) {
       _rawInput = '';
       _outcome = null;
+      _alternativeConversions = const <ConversionSuccess>[];
     } else {
       _recompute();
     }
     notifyListeners();
+    _scheduleSelectionPersistence();
   }
 
   void selectFromUnit(MeasurementUnit unit) {
@@ -129,6 +177,7 @@ final class ConverterViewModel extends ChangeNotifier {
     _fromUnit = unit;
     _recompute();
     notifyListeners();
+    _scheduleSelectionPersistence();
   }
 
   void selectToUnit(MeasurementUnit unit) {
@@ -142,6 +191,7 @@ final class ConverterViewModel extends ChangeNotifier {
     _toUnit = unit;
     _recompute();
     notifyListeners();
+    _scheduleSelectionPersistence();
   }
 
   void swapUnits() {
@@ -153,6 +203,7 @@ final class ConverterViewModel extends ChangeNotifier {
     _toUnit = previousFrom;
     _recompute();
     notifyListeners();
+    _scheduleSelectionPersistence();
   }
 
   void updateInput(String text) {
@@ -176,14 +227,18 @@ final class ConverterViewModel extends ChangeNotifier {
     _rawInput = NumberFormatter.formatExact(preset.value);
     _recompute();
     notifyListeners();
+    _scheduleSelectionPersistence();
   }
 
   void clearInput() {
-    if (_rawInput.isEmpty && _outcome == null) {
+    if (_rawInput.isEmpty &&
+        _outcome == null &&
+        _alternativeConversions.isEmpty) {
       return;
     }
     _rawInput = '';
     _outcome = null;
+    _alternativeConversions = const <ConversionSuccess>[];
     notifyListeners();
   }
 
@@ -197,6 +252,14 @@ final class ConverterViewModel extends ChangeNotifier {
     }
 
     final String trimmedInput = _rawInput.trim();
+    final bool wasPinned = _history.any(
+      (ConversionHistoryEntry item) =>
+          item.isPinned &&
+          item.category == _selectedCategory &&
+          item.fromUnit == current.fromUnit &&
+          item.toUnit == current.toUnit &&
+          item.inputValue == current.inputValue,
+    );
     final ConversionHistoryEntry entry = ConversionHistoryEntry(
       category: _selectedCategory,
       inputValue: current.inputValue,
@@ -207,44 +270,80 @@ final class ConverterViewModel extends ChangeNotifier {
       rawInput: trimmedInput.isEmpty
           ? NumberFormatter.formatExact(current.inputValue)
           : trimmedInput,
+      isPinned: wasPinned,
     );
 
-    final List<ConversionHistoryEntry> nextEntries = <ConversionHistoryEntry>[
-      entry,
-    ];
-    for (final ConversionHistoryEntry item in _history) {
-      if (nextEntries.length >= maxHistoryEntries) {
-        break;
-      }
-      if (!_isSameConversion(item, entry)) {
-        nextEntries.add(item);
-      }
-    }
-
-    _history = List<ConversionHistoryEntry>.unmodifiable(nextEntries);
+    final List<ConversionHistoryEntry> deduped = _history
+        .where((ConversionHistoryEntry item) => !_isSameConversion(item, entry))
+        .toList(growable: false);
+    _history = _normalizeHistory(<ConversionHistoryEntry>[entry, ...deduped]);
     notifyListeners();
     await _persistHistory();
     return true;
   }
 
-  Future<void> removeHistoryAt(int index) async {
+  Future<void> toggleHistoryPin(int index) async {
     if (index < 0 || index >= _history.length) {
       return;
     }
 
+    final ConversionHistoryEntry target = _history[index];
+    final ConversionHistoryEntry toggled = target.copyWith(
+      isPinned: !target.isPinned,
+    );
+    final List<ConversionHistoryEntry> withoutTarget =
+        List<ConversionHistoryEntry>.of(_history)..removeAt(index);
+
+    final List<ConversionHistoryEntry> reordered = toggled.isPinned
+        ? <ConversionHistoryEntry>[toggled, ...withoutTarget]
+        : <ConversionHistoryEntry>[...withoutTarget, toggled];
+
+    _history = _normalizeHistory(reordered);
+    notifyListeners();
+    await _persistHistory();
+  }
+
+  Future<ConversionHistoryEntry?> removeHistoryAt(int index) async {
+    if (index < 0 || index >= _history.length) {
+      return null;
+    }
+
+    final ConversionHistoryEntry removed = _history[index];
     final List<ConversionHistoryEntry> updated =
         List<ConversionHistoryEntry>.of(_history)..removeAt(index);
     _history = List<ConversionHistoryEntry>.unmodifiable(updated);
     notifyListeners();
     await _persistHistory();
+    return removed;
   }
 
-  Future<void> clearHistory() async {
+  Future<List<ConversionHistoryEntry>> clearHistory({
+    bool includePinned = false,
+  }) async {
     if (_history.isEmpty) {
-      return;
+      return const <ConversionHistoryEntry>[];
     }
 
-    _history = const <ConversionHistoryEntry>[];
+    final List<ConversionHistoryEntry> previous = _history;
+    final List<ConversionHistoryEntry> remaining = includePinned
+        ? const <ConversionHistoryEntry>[]
+        : List<ConversionHistoryEntry>.unmodifiable(
+            _history.where((ConversionHistoryEntry entry) => entry.isPinned),
+          );
+    if (remaining.length == previous.length) {
+      return const <ConversionHistoryEntry>[];
+    }
+
+    _history = remaining;
+    notifyListeners();
+    await _persistHistory();
+    return previous;
+  }
+
+  Future<void> restoreHistorySnapshot(
+    List<ConversionHistoryEntry> snapshot,
+  ) async {
+    _history = _normalizeHistory(snapshot);
     notifyListeners();
     await _persistHistory();
   }
@@ -263,6 +362,49 @@ final class ConverterViewModel extends ChangeNotifier {
         : NumberFormatter.formatExact(entry.inputValue);
     _recompute();
     notifyListeners();
+    _scheduleSelectionPersistence();
+  }
+
+  void _scheduleSelectionPersistence() {
+    final ConverterSelectionRepository? repository = _selectionRepository;
+    if (repository == null) {
+      return;
+    }
+    unawaited(
+      repository
+          .saveSelection(
+            ConverterSelection(
+              category: _selectedCategory,
+              fromUnit: _fromUnit,
+              toUnit: _toUnit,
+            ),
+          )
+          .catchError((Object error, StackTrace stackTrace) {
+            debugPrint(
+              'ConverterViewModel.saveSelection failed: $error\n$stackTrace',
+            );
+          }),
+    );
+  }
+
+  List<ConversionHistoryEntry> _normalizeHistory(
+    Iterable<ConversionHistoryEntry> entries,
+  ) {
+    final List<ConversionHistoryEntry> pinned = <ConversionHistoryEntry>[];
+    final List<ConversionHistoryEntry> unpinned = <ConversionHistoryEntry>[];
+    for (final ConversionHistoryEntry entry in entries) {
+      if (!entry.hasFiniteValues) {
+        continue;
+      }
+      if (entry.isPinned) {
+        pinned.add(entry);
+      } else {
+        unpinned.add(entry);
+      }
+    }
+    return List<ConversionHistoryEntry>.unmodifiable(
+      <ConversionHistoryEntry>[...pinned, ...unpinned].take(maxHistoryEntries),
+    );
   }
 
   Future<void> _persistHistory() async {
@@ -279,15 +421,27 @@ final class ConverterViewModel extends ChangeNotifier {
     final String trimmed = _rawInput.trim();
     if (trimmed.isEmpty || _isIncompleteSignedInput(trimmed)) {
       _outcome = null;
+      _alternativeConversions = const <ConversionSuccess>[];
       return;
     }
 
-    _outcome = _registry.convertText(
+    final ConversionOutcome nextOutcome = _registry.convertText(
       category: _selectedCategory,
       rawInput: _rawInput,
       from: _fromUnit,
       to: _toUnit,
     );
+    _outcome = nextOutcome;
+    if (nextOutcome is ConversionSuccess) {
+      _alternativeConversions = _registry.convertToOtherUnits(
+        category: _selectedCategory,
+        value: nextOutcome.inputValue,
+        from: _fromUnit,
+        excludeUnit: _toUnit,
+      );
+    } else {
+      _alternativeConversions = const <ConversionSuccess>[];
+    }
   }
 
   bool _isIncompleteSignedInput(String trimmed) {
@@ -299,7 +453,14 @@ final class ConverterViewModel extends ChangeNotifier {
   }
 
   MeasurementUnit _findAlternativeUnit(MeasurementUnit excluded) {
-    for (final MeasurementUnit unit in _activeConverter.units) {
+    final UnitConverter converter = _activeConverter;
+    if (converter.defaultFromUnit != excluded) {
+      return converter.defaultFromUnit;
+    }
+    if (converter.defaultToUnit != excluded) {
+      return converter.defaultToUnit;
+    }
+    for (final MeasurementUnit unit in converter.units) {
       if (unit != excluded) {
         return unit;
       }

@@ -9,6 +9,7 @@ import 'package:stocktaking_app/ui/features/converter/view_models/converter_view
 
 typedef _AppRepositories = ({
   ConversionHistoryRepository history,
+  ConverterSelectionRepository selection,
   ThemePreferenceRepository theme,
   LocalePreferenceRepository locale,
 });
@@ -28,6 +29,7 @@ Future<void> main() async {
   final ConverterViewModel converterViewModel = ConverterViewModel(
     registry: registry,
     historyRepository: repositories.history,
+    selectionRepository: repositories.selection,
   );
 
   await Future.wait<void>(<Future<void>>[
@@ -52,12 +54,22 @@ Future<_AppRepositories> _createRepositories(ConverterRegistry registry) async {
       preferences: preferences,
       registry: registry,
     );
-    return (history: repository, theme: repository, locale: repository);
+    return (
+      history: repository,
+      selection: repository,
+      theme: repository,
+      locale: repository,
+    );
   } catch (error, stackTrace) {
     debugPrint('Failed to initialize SharedPreferences: $error\n$stackTrace');
     final InMemoryPreferencesRepository fallback =
         InMemoryPreferencesRepository();
-    return (history: fallback, theme: fallback, locale: fallback);
+    return (
+      history: fallback,
+      selection: fallback,
+      theme: fallback,
+      locale: fallback,
+    );
   }
 }
 
