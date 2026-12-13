@@ -32,6 +32,11 @@ void main() {
         registry.converterFor(UnitCategory.length).category,
         UnitCategory.length,
       );
+      expect(identical(registry.categories, registry.categories), isTrue);
+      expect(
+        () => registry.categories.add(UnitCategory.temperature),
+        throwsUnsupportedError,
+      );
     });
 
     test('parses raw text input and delegates conversion cleanly', () {

@@ -9,7 +9,11 @@ import 'package:stocktaking_app/domain/services/number_formatter.dart';
 
 final class ConverterRegistry {
   ConverterRegistry({required List<UnitConverter> converters})
-    : _converters = _buildMap(converters);
+    : this._(_buildMap(converters));
+
+  ConverterRegistry._(Map<UnitCategory, UnitConverter> converters)
+    : _converters = converters,
+      categories = List<UnitCategory>.unmodifiable(converters.keys);
 
   factory ConverterRegistry.standard() {
     return ConverterRegistry(
@@ -23,8 +27,7 @@ final class ConverterRegistry {
 
   final Map<UnitCategory, UnitConverter> _converters;
 
-  List<UnitCategory> get categories =>
-      List<UnitCategory>.unmodifiable(_converters.keys);
+  final List<UnitCategory> categories;
 
   UnitConverter converterFor(UnitCategory category) {
     final UnitConverter? converter = _converters[category];

@@ -72,6 +72,14 @@ void main() {
       expect(outcome, isA<ConversionSuccess>());
       expect((outcome as ConversionSuccess).outputValue, 25);
       expect(outcome.formula, '°C = °C');
+
+      final ConversionOutcome extremeIdentity = converter.convert(
+        value: 1e308,
+        from: TemperatureUnits.fahrenheit,
+        to: TemperatureUnits.fahrenheit,
+      );
+      expect(extremeIdentity, isA<ConversionSuccess>());
+      expect((extremeIdentity as ConversionSuccess).outputValue, 1e308);
     });
 
     test('rejects temperatures below absolute zero', () {

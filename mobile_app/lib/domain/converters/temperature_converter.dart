@@ -44,6 +44,10 @@ final class TemperatureConverter implements UnitConverter {
   static const double _absoluteZeroCelsius = -273.15;
   static const double _absoluteZeroFahrenheit = -459.67;
   static const double _absoluteZeroKelvin = 0.0;
+  static const ConversionFailure _overflowFailure = ConversionFailure(
+    errorType: ConversionErrorType.overflow,
+    message: 'Giá trị quá lớn, vượt quá giới hạn tính toán',
+  );
 
   static const List<QuickPreset> _presets = <QuickPreset>[
     QuickPreset(
@@ -114,22 +118,24 @@ final class TemperatureConverter implements UnitConverter {
       );
     }
 
-    final double celsiusValue = _toCelsius(value, from);
-    if (!celsiusValue.isFinite) {
-      return const ConversionFailure(
-        errorType: ConversionErrorType.overflow,
-        message: 'Giá trị quá lớn, vượt quá giới hạn tính toán',
+    if (from == to) {
+      return ConversionSuccess(
+        inputValue: value,
+        fromUnit: from,
+        outputValue: value,
+        toUnit: to,
+        formula: describeFormula(from: from, to: to),
       );
     }
 
-    final double converted = from == to
-        ? value
-        : _fromCelsius(celsiusValue, to);
+    final double celsiusValue = _toCelsius(value, from);
+    if (!celsiusValue.isFinite) {
+      return _overflowFailure;
+    }
+
+    final double converted = _fromCelsius(celsiusValue, to);
     if (!converted.isFinite) {
-      return const ConversionFailure(
-        errorType: ConversionErrorType.overflow,
-        message: 'Giá trị quá lớn, vượt quá giới hạn tính toán',
-      );
+      return _overflowFailure;
     }
 
     return ConversionSuccess(
@@ -162,10 +168,9 @@ final class TemperatureConverter implements UnitConverter {
   }
 
   bool _isSupported(MeasurementUnit unit) {
-    return unit.category == UnitCategory.temperature &&
-        (unit == TemperatureUnits.celsius ||
-            unit == TemperatureUnits.fahrenheit ||
-            unit == TemperatureUnits.kelvin);
+    return unit == TemperatureUnits.celsius ||
+        unit == TemperatureUnits.fahrenheit ||
+        unit == TemperatureUnits.kelvin;
   }
 
   bool _isBelowAbsoluteZero(double value, MeasurementUnit unit) {

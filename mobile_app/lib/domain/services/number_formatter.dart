@@ -5,8 +5,7 @@ final class NumberFormatter {
   static const int _maxFixedDigits = 20;
   static const double _scientificUpperThreshold = 1e21;
   static const double _scientificLowerThreshold = 1e-8;
-  static final RegExp _trailingZerosPattern = RegExp(r'0+$');
-  static final RegExp _trailingDotPattern = RegExp(r'\.$');
+  static const int _zeroCodeUnit = 0x30;
 
   static double? parse(String rawInput) {
     final String normalized = rawInput.trim().replaceAll(',', '.');
@@ -144,12 +143,21 @@ final class NumberFormatter {
   }
 
   static String _normalizeDecimalString(String decimal) {
-    final String cleaned = decimal.contains('.')
-        ? decimal
-              .replaceAll(_trailingZerosPattern, '')
-              .replaceAll(_trailingDotPattern, '')
-        : decimal;
-    return cleaned == '-0' ? '0' : cleaned;
+    final int dotIndex = decimal.indexOf('.');
+    if (dotIndex >= 0) {
+      int end = decimal.length;
+      while (end > dotIndex + 1 &&
+          decimal.codeUnitAt(end - 1) == _zeroCodeUnit) {
+        end--;
+      }
+      if (end == dotIndex + 1) {
+        end = dotIndex;
+      }
+      if (end < decimal.length) {
+        decimal = decimal.substring(0, end);
+      }
+    }
+    return decimal == '-0' ? '0' : decimal;
   }
 
   static int _indexOfExponent(String value) {
