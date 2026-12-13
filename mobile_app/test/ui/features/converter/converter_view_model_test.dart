@@ -267,6 +267,39 @@ void main() {
     });
 
     test(
+      'treats incomplete decimal prefixes neutrally without flashing errors',
+      () async {
+        // Temperature allows leading ".", ",", "-.", and "-," while typing.
+        for (final String partial in <String>['.', ',', '-.', '-,']) {
+          viewModel.updateInput(partial);
+          expect(viewModel.errorMessage, isNull);
+          expect(viewModel.formattedOutput, isNull);
+          expect(viewModel.hasValidResult, isFalse);
+          expect(await viewModel.saveCurrentToHistory(), isFalse);
+        }
+
+        // Completing the decimal immediately produces a valid conversion.
+        viewModel.updateInput('-.5');
+        expect(viewModel.errorMessage, isNull);
+        expect(viewModel.formattedOutput, '31.1 °F');
+
+        // Unsigned categories allow "." and "," neutrally, but still reject "-.".
+        viewModel.selectCategory(UnitCategory.mass);
+        viewModel.updateInput('.');
+        expect(viewModel.errorMessage, isNull);
+        expect(viewModel.formattedOutput, isNull);
+
+        viewModel.updateInput('.5');
+        expect(viewModel.errorMessage, isNull);
+        expect(viewModel.formattedOutput, '500 g');
+
+        viewModel.updateInput('-.');
+        expect(viewModel.errorMessage, isNotNull);
+        expect(viewModel.hasValidResult, isFalse);
+      },
+    );
+
+    test(
       'swallows storage errors safely during initialize and mutations',
       () async {
         final ConverterViewModel resilientVm = ConverterViewModel(

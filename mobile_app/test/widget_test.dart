@@ -822,4 +822,28 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'typing leading decimal point or signed decimal prefix does not show error',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(buildApp());
+
+      final Finder inputFinder = find.byKey(const Key('converter_input_field'));
+
+      await tester.enterText(inputFinder, '.');
+      await tester.pump();
+      expect(find.byKey(const Key('conversion_error_text')), findsNothing);
+      expect(find.byKey(const Key('conversion_result_text')), findsNothing);
+
+      await tester.enterText(inputFinder, '-.');
+      await tester.pump();
+      expect(find.byKey(const Key('conversion_error_text')), findsNothing);
+      expect(find.byKey(const Key('conversion_result_text')), findsNothing);
+
+      await tester.enterText(inputFinder, '-.5');
+      await tester.pump();
+      expect(find.byKey(const Key('conversion_error_text')), findsNothing);
+      expect(find.text('31.1 °F'), findsOneWidget);
+    },
+  );
 }
