@@ -10,15 +10,22 @@ final class LocaleViewModel extends ChangeNotifier {
 
   final LocalePreferenceRepository _repository;
   AppLanguage _language;
+  bool _disposed = false;
 
   AppLanguage get language => _language;
 
   Locale get locale => _language.locale;
 
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   Future<void> initialize() async {
     try {
       final String? savedCode = await _repository.loadLanguageCode();
-      if (savedCode == null) {
+      if (_disposed || savedCode == null) {
         return;
       }
       final AppLanguage resolved = AppLanguage.fromLanguageCode(
@@ -36,7 +43,7 @@ final class LocaleViewModel extends ChangeNotifier {
   }
 
   Future<void> selectLanguage(AppLanguage nextLanguage) async {
-    if (nextLanguage == _language) {
+    if (_disposed || nextLanguage == _language) {
       return;
     }
     _language = nextLanguage;
