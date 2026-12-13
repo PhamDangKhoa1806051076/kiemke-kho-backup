@@ -103,7 +103,9 @@ final class ConverterLocalizer {
       fromUnit.symbol,
       unitSymbol(fromUnit),
     );
-    result = _replaceSymbolToken(result, toUnit.symbol, unitSymbol(toUnit));
+    if (toUnit.symbol != fromUnit.symbol) {
+      result = _replaceSymbolToken(result, toUnit.symbol, unitSymbol(toUnit));
+    }
     return result;
   }
 

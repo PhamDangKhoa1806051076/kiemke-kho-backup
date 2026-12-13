@@ -11,7 +11,7 @@ enum AppLanguage {
 
   Locale get locale => Locale(languageCode);
 
-  static List<Locale> get supportedLocales => List<Locale>.unmodifiable(
+  static final List<Locale> supportedLocales = List<Locale>.unmodifiable(
     values.map((AppLanguage language) => language.locale),
   );
 

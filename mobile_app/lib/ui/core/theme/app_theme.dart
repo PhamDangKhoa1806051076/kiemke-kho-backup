@@ -11,25 +11,27 @@ final class AppTheme {
   static const double fieldRadius = 14.0;
   static const double chipRadius = 12.0;
 
-  static ThemeData light() {
-    final ColorScheme scheme = ColorScheme.fromSeed(
+  static final ThemeData _lightTheme = _buildTheme(
+    ColorScheme.fromSeed(
       seedColor: primaryBlue,
       secondary: accentOrange,
       onSecondary: onAccentOrange,
       brightness: Brightness.light,
-    );
-    return _buildTheme(scheme);
-  }
+    ),
+  );
 
-  static ThemeData dark() {
-    final ColorScheme scheme = ColorScheme.fromSeed(
+  static final ThemeData _darkTheme = _buildTheme(
+    ColorScheme.fromSeed(
       seedColor: primaryBlue,
       secondary: accentOrange,
       onSecondary: onAccentOrange,
       brightness: Brightness.dark,
-    );
-    return _buildTheme(scheme);
-  }
+    ),
+  );
+
+  static ThemeData light() => _lightTheme;
+
+  static ThemeData dark() => _darkTheme;
 
   static ThemeData _buildTheme(ColorScheme colorScheme) {
     final bool isDark = colorScheme.brightness == Brightness.dark;

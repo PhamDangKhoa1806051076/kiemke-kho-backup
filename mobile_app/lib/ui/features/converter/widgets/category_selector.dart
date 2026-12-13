@@ -12,6 +12,22 @@ class CategorySelector extends StatelessWidget {
 
   static const double _wideLayoutMinWidth = 420.0;
   static const double _maxInlineTextScale = 1.15;
+  static const WidgetStatePropertyAll<Size> _minSegmentSize =
+      WidgetStatePropertyAll<Size>(Size(48, 48));
+  static const ButtonStyle _stackedButtonStyle = ButtonStyle(
+    tapTargetSize: MaterialTapTargetSize.padded,
+    minimumSize: _minSegmentSize,
+    padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
+      EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+    ),
+  );
+  static const ButtonStyle _inlineButtonStyle = ButtonStyle(
+    tapTargetSize: MaterialTapTargetSize.padded,
+    minimumSize: _minSegmentSize,
+    padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
+      EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+    ),
+  );
 
   final List<UnitCategory> categories;
   final UnitCategory selected;
@@ -32,15 +48,9 @@ class CategorySelector extends StatelessWidget {
           width: double.infinity,
           child: SegmentedButton<UnitCategory>(
             showSelectedIcon: false,
-            style: ButtonStyle(
-              tapTargetSize: MaterialTapTargetSize.padded,
-              minimumSize: const WidgetStatePropertyAll<Size>(Size(48, 48)),
-              padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
-                useStackedSegments
-                    ? const EdgeInsets.symmetric(horizontal: 6, vertical: 8)
-                    : const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-              ),
-            ),
+            style: useStackedSegments
+                ? _stackedButtonStyle
+                : _inlineButtonStyle,
             segments: categories
                 .map(
                   (UnitCategory category) => _buildSegment(

@@ -64,40 +64,53 @@ class HistorySection extends StatelessWidget {
         else
           Card(
             clipBehavior: Clip.antiAlias,
-            child: ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: entries.length,
-              separatorBuilder: (_, _) => Divider(
-                height: 1,
-                color: colors.outlineVariant.withValues(alpha: 0.6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: _buildHistoryItems(
+                entries: entries,
+                localizer: localizer,
+                l10n: l10n,
+                dividerColor: colors.outlineVariant.withValues(alpha: 0.6),
               ),
-              itemBuilder: (BuildContext context, int index) {
-                final ConversionHistoryEntry entry = entries[index];
-                final String conversionSummary = localizer.formatHistorySummary(
-                  entry,
-                );
-                return ListTile(
-                  onTap: () => onEntryTapped(entry),
-                  title: Text(
-                    conversionSummary,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    '${localizer.categoryLabel(entry.category)} • ${_formatTimestamp(entry.timestamp)}',
-                  ),
-                  trailing: IconButton(
-                    key: Key('delete_history_$index'),
-                    tooltip: l10n.deleteHistoryItemTooltip(conversionSummary),
-                    onPressed: () => onDeleteAt(index),
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                  ),
-                );
-              },
             ),
           ),
       ],
     );
+  }
+
+  List<Widget> _buildHistoryItems({
+    required List<ConversionHistoryEntry> entries,
+    required ConverterLocalizer localizer,
+    required AppLocalizations l10n,
+    required Color dividerColor,
+  }) {
+    final List<Widget> children = <Widget>[];
+    for (int index = 0; index < entries.length; index++) {
+      if (index > 0) {
+        children.add(Divider(height: 1, color: dividerColor));
+      }
+      final ConversionHistoryEntry entry = entries[index];
+      final String conversionSummary = localizer.formatHistorySummary(entry);
+      children.add(
+        ListTile(
+          onTap: () => onEntryTapped(entry),
+          title: Text(
+            conversionSummary,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            '${localizer.categoryLabel(entry.category)} • ${_formatTimestamp(entry.timestamp)}',
+          ),
+          trailing: IconButton(
+            key: Key('delete_history_$index'),
+            tooltip: l10n.deleteHistoryItemTooltip(conversionSummary),
+            onPressed: () => onDeleteAt(index),
+            icon: const Icon(Icons.close_rounded, size: 18),
+          ),
+        ),
+      );
+    }
+    return children;
   }
 
   String _formatTimestamp(DateTime timestamp) {

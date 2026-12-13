@@ -17,6 +17,10 @@ import 'package:stocktaking_app/ui/core/l10n/locale_view_model.dart';
 import 'package:stocktaking_app/ui/core/theme/app_theme.dart';
 import 'package:stocktaking_app/ui/core/theme/theme_view_model.dart';
 import 'package:stocktaking_app/ui/features/converter/view_models/converter_view_model.dart';
+import 'package:stocktaking_app/ui/features/converter/widgets/category_selector.dart';
+import 'package:stocktaking_app/ui/features/converter/widgets/conversion_card.dart';
+import 'package:stocktaking_app/ui/features/converter/widgets/history_section.dart';
+import 'package:stocktaking_app/ui/features/converter/widgets/quick_presets_section.dart';
 
 final class _FakePreferencesRepository
     implements
@@ -664,6 +668,9 @@ void main() {
   );
 
   test('AppTheme light and dark schemes satisfy WCAG contrast thresholds', () {
+    expect(identical(AppTheme.light(), AppTheme.light()), isTrue);
+    expect(identical(AppTheme.dark(), AppTheme.dark()), isTrue);
+
     for (final ThemeData theme in <ThemeData>[
       AppTheme.light(),
       AppTheme.dark(),
@@ -820,6 +827,82 @@ void main() {
       } finally {
         semanticsHandle.dispose();
       }
+    },
+  );
+
+  testWidgets(
+    'typing input isolates rebuilds to ConversionCard without rebuilding sibling sections',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(buildApp());
+
+      final Widget categoryBefore = tester.widget(
+        find.byType(CategorySelector),
+      );
+      final Widget presetsBefore = tester.widget(
+        find.byType(QuickPresetsSection),
+      );
+      final Widget historyBefore = tester.widget(find.byType(HistorySection));
+      final Widget cardBefore = tester.widget(find.byType(ConversionCard));
+
+      final Finder inputFinder = find.byKey(const Key('converter_input_field'));
+      await tester.enterText(inputFinder, '37');
+      await tester.pump();
+
+      expect(find.text('98.6 °F'), findsOneWidget);
+      expect(
+        identical(cardBefore, tester.widget(find.byType(ConversionCard))),
+        isFalse,
+      );
+      expect(
+        identical(categoryBefore, tester.widget(find.byType(CategorySelector))),
+        isTrue,
+      );
+      expect(
+        identical(
+          presetsBefore,
+          tester.widget(find.byType(QuickPresetsSection)),
+        ),
+        isTrue,
+      );
+      expect(
+        identical(historyBefore, tester.widget(find.byType(HistorySection))),
+        isTrue,
+      );
+
+      // Typing a trailing decimal point keeps the existing output without churn.
+      final Widget cardAfter37 = tester.widget(find.byType(ConversionCard));
+      await tester.enterText(inputFinder, '37.');
+      await tester.pump();
+      expect(find.text('98.6 °F'), findsOneWidget);
+      expect(
+        identical(cardAfter37, tester.widget(find.byType(ConversionCard))),
+        isTrue,
+      );
+
+      await tester.enterText(inputFinder, '37.5');
+      await tester.pump();
+      expect(find.text('99.5 °F'), findsOneWidget);
+
+      // Saving history rebuilds only HistorySection, leaving Category/Presets untouched.
+      await tester.tap(find.byKey(const Key('save_history_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('37.5 °C = 99.5 °F'), findsOneWidget);
+      expect(
+        identical(historyBefore, tester.widget(find.byType(HistorySection))),
+        isFalse,
+      );
+      expect(
+        identical(categoryBefore, tester.widget(find.byType(CategorySelector))),
+        isTrue,
+      );
+      expect(
+        identical(
+          presetsBefore,
+          tester.widget(find.byType(QuickPresetsSection)),
+        ),
+        isTrue,
+      );
     },
   );
 }

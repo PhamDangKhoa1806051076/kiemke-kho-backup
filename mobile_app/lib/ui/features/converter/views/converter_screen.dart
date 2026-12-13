@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
+import 'package:stocktaking_app/domain/models/measurement_unit.dart';
 import 'package:stocktaking_app/domain/models/quick_preset.dart';
 import 'package:stocktaking_app/domain/models/unit_category.dart';
 import 'package:stocktaking_app/l10n/generated/app_localizations.dart';
@@ -157,8 +158,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
   Widget build(BuildContext context) {
     final Brightness brightness = Theme.of(context).brightness;
     final bool isDark = brightness == Brightness.dark;
-    final ConverterLocalizer localizer = ConverterLocalizer.of(context);
-    final AppLocalizations l10n = localizer.l10n;
+    final AppLocalizations l10n = AppLocalizations.of(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -186,90 +186,192 @@ class _ConverterScreenState extends State<ConverterScreen> {
         ],
       ),
       body: SafeArea(
-        child: ListenableBuilder(
-          listenable: widget.viewModel,
-          builder: (BuildContext context, _) {
-            final ConverterViewModel vm = widget.viewModel;
-            return Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-                child: SingleChildScrollView(
-                  key: const Key('converter_scroll_view'),
-                  controller: _scrollController,
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      CategorySelector(
-                        categories: vm.categories,
-                        selected: vm.selectedCategory,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+            child: SingleChildScrollView(
+              key: const Key('converter_scroll_view'),
+              controller: _scrollController,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _ListenableSelector<UnitCategory>(
+                    listenable: widget.viewModel,
+                    selector: () => widget.viewModel.selectedCategory,
+                    builder: (BuildContext context, UnitCategory selected) {
+                      return CategorySelector(
+                        categories: widget.viewModel.categories,
+                        selected: selected,
                         onSelected: _handleCategorySelected,
-                      ),
-                      const SizedBox(height: 16),
-                      ConversionCard(
-                        inputController: _inputController,
-                        inputFocusNode: _inputFocusNode,
-                        units: vm.availableUnits,
-                        fromUnit: vm.fromUnit,
-                        toUnit: vm.toUnit,
-                        allowsSignedInput: vm.allowsSignedInput,
-                        formula: localizer.formatFormula(
-                          rawFormula: vm.formula,
-                          fromUnit: vm.fromUnit,
-                          toUnit: vm.toUnit,
-                        ),
-                        formattedOutput: localizer.formatOutput(vm.outcome),
-                        errorMessage: localizer.errorMessage(
-                          vm.outcome,
-                          category: vm.selectedCategory,
-                          fromUnit: vm.fromUnit,
-                        ),
-                        onInputChanged: vm.updateInput,
-                        onInputSubmitted: () => _runSafely(
-                          () => _handleSaveHistory(l10n),
-                          contextLabel: 'submitSaveHistory',
-                        ),
-                        onClearPressed: _handleClearInput,
-                        onFromUnitChanged: vm.selectFromUnit,
-                        onToUnitChanged: vm.selectToUnit,
-                        onSwapPressed: vm.swapUnits,
-                        onCopyPressed: () => _runSafely(
-                          () => _handleCopyResult(localizer),
-                          contextLabel: 'copyResult',
-                        ),
-                        onSavePressed: () => _runSafely(
-                          () => _handleSaveHistory(l10n),
-                          contextLabel: 'saveHistory',
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      QuickPresetsSection(
-                        presets: vm.presets,
-                        onPresetSelected: _handlePresetSelected,
-                      ),
-                      const SizedBox(height: 24),
-                      HistorySection(
-                        entries: vm.history,
-                        onEntryTapped: _handleRestoreHistory,
-                        onDeleteAt: (int index) => _runSafely(
-                          () => vm.removeHistoryAt(index),
-                          contextLabel: 'removeHistoryAt',
-                        ),
-                        onClearAll: () => _runSafely(
-                          vm.clearHistory,
-                          contextLabel: 'clearHistory',
-                        ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  _ListenableSelector<_ConversionCardSnapshot>(
+                    listenable: widget.viewModel,
+                    selector: () => (
+                      category: widget.viewModel.selectedCategory,
+                      fromUnit: widget.viewModel.fromUnit,
+                      toUnit: widget.viewModel.toUnit,
+                      outcome: widget.viewModel.outcome,
+                      hasInput: widget.viewModel.rawInput.isNotEmpty,
+                    ),
+                    builder:
+                        (
+                          BuildContext context,
+                          _ConversionCardSnapshot snapshot,
+                        ) {
+                          final ConverterViewModel vm = widget.viewModel;
+                          final ConverterLocalizer cardLocalizer =
+                              ConverterLocalizer.of(context);
+                          final AppLocalizations cardL10n = cardLocalizer.l10n;
+                          return ConversionCard(
+                            inputController: _inputController,
+                            inputFocusNode: _inputFocusNode,
+                            units: vm.availableUnits,
+                            fromUnit: snapshot.fromUnit,
+                            toUnit: snapshot.toUnit,
+                            allowsSignedInput: vm.allowsSignedInput,
+                            formula: cardLocalizer.formatFormula(
+                              rawFormula: vm.formula,
+                              fromUnit: snapshot.fromUnit,
+                              toUnit: snapshot.toUnit,
+                            ),
+                            formattedOutput: cardLocalizer.formatOutput(
+                              snapshot.outcome,
+                            ),
+                            errorMessage: cardLocalizer.errorMessage(
+                              snapshot.outcome,
+                              category: snapshot.category,
+                              fromUnit: snapshot.fromUnit,
+                            ),
+                            onInputChanged: vm.updateInput,
+                            onInputSubmitted: () => _runSafely(
+                              () => _handleSaveHistory(cardL10n),
+                              contextLabel: 'submitSaveHistory',
+                            ),
+                            onClearPressed: _handleClearInput,
+                            onFromUnitChanged: vm.selectFromUnit,
+                            onToUnitChanged: vm.selectToUnit,
+                            onSwapPressed: vm.swapUnits,
+                            onCopyPressed: () => _runSafely(
+                              () => _handleCopyResult(cardLocalizer),
+                              contextLabel: 'copyResult',
+                            ),
+                            onSavePressed: () => _runSafely(
+                              () => _handleSaveHistory(cardL10n),
+                              contextLabel: 'saveHistory',
+                            ),
+                          );
+                        },
+                  ),
+                  const SizedBox(height: 20),
+                  _ListenableSelector<UnitCategory>(
+                    listenable: widget.viewModel,
+                    selector: () => widget.viewModel.selectedCategory,
+                    builder: (BuildContext context, _) {
+                      return QuickPresetsSection(
+                        presets: widget.viewModel.presets,
+                        onPresetSelected: _handlePresetSelected,
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 24),
+                  _ListenableSelector<List<ConversionHistoryEntry>>(
+                    listenable: widget.viewModel,
+                    selector: () => widget.viewModel.history,
+                    builder:
+                        (
+                          BuildContext context,
+                          List<ConversionHistoryEntry> history,
+                        ) {
+                          return HistorySection(
+                            entries: history,
+                            onEntryTapped: _handleRestoreHistory,
+                            onDeleteAt: (int index) => _runSafely(
+                              () => widget.viewModel.removeHistoryAt(index),
+                              contextLabel: 'removeHistoryAt',
+                            ),
+                            onClearAll: () => _runSafely(
+                              widget.viewModel.clearHistory,
+                              contextLabel: 'clearHistory',
+                            ),
+                          );
+                        },
+                  ),
+                ],
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
+  }
+}
+
+typedef _ConversionCardSnapshot = ({
+  UnitCategory category,
+  MeasurementUnit fromUnit,
+  MeasurementUnit toUnit,
+  ConversionOutcome? outcome,
+  bool hasInput,
+});
+
+class _ListenableSelector<T> extends StatefulWidget {
+  const _ListenableSelector({
+    required this.listenable,
+    required this.selector,
+    required this.builder,
+  });
+
+  final Listenable listenable;
+  final T Function() selector;
+  final Widget Function(BuildContext context, T value) builder;
+
+  @override
+  State<_ListenableSelector<T>> createState() => _ListenableSelectorState<T>();
+}
+
+class _ListenableSelectorState<T> extends State<_ListenableSelector<T>> {
+  late T _value;
+
+  @override
+  void initState() {
+    super.initState();
+    _value = widget.selector();
+    widget.listenable.addListener(_onChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ListenableSelector<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.listenable != widget.listenable) {
+      oldWidget.listenable.removeListener(_onChanged);
+      widget.listenable.addListener(_onChanged);
+    }
+    _value = widget.selector();
+  }
+
+  @override
+  void dispose() {
+    widget.listenable.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _onChanged() {
+    final T nextValue = widget.selector();
+    if (nextValue != _value) {
+      setState(() {
+        _value = nextValue;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return widget.builder(context, _value);
   }
 }
 

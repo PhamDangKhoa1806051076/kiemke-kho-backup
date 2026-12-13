@@ -74,6 +74,14 @@ class ConversionCard extends StatelessWidget {
   });
 
   static const int _maxInputLength = 20;
+  static const List<TextInputFormatter> _signedInputFormatters =
+      <TextInputFormatter>[NumericInputFormatter(allowNegative: true)];
+  static const List<TextInputFormatter> _unsignedInputFormatters =
+      <TextInputFormatter>[NumericInputFormatter(allowNegative: false)];
+  static const TextInputType _signedKeyboardType =
+      TextInputType.numberWithOptions(decimal: true, signed: true);
+  static const TextInputType _unsignedKeyboardType =
+      TextInputType.numberWithOptions(decimal: true, signed: false);
 
   final TextEditingController inputController;
   final FocusNode? inputFocusNode;
@@ -135,13 +143,12 @@ class ConversionCard extends StatelessWidget {
               maxLength: _maxInputLength,
               maxLengthEnforcement: MaxLengthEnforcement.enforced,
               buildCounter: _hideCharacterCounter,
-              inputFormatters: <TextInputFormatter>[
-                NumericInputFormatter(allowNegative: allowsSignedInput),
-              ],
-              keyboardType: TextInputType.numberWithOptions(
-                decimal: true,
-                signed: allowsSignedInput,
-              ),
+              inputFormatters: allowsSignedInput
+                  ? _signedInputFormatters
+                  : _unsignedInputFormatters,
+              keyboardType: allowsSignedInput
+                  ? _signedKeyboardType
+                  : _unsignedKeyboardType,
               style: Theme.of(context).textTheme.titleLarge,
               decoration: InputDecoration(
                 labelText: l10n.inputValueLabel(localizer.unitName(fromUnit)),

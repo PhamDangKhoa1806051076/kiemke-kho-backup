@@ -26,7 +26,12 @@ class QuickUnitConverterApp extends StatelessWidget {
         themeViewModel,
         localeViewModel,
       ]),
-      builder: (BuildContext context, _) {
+      child: ConverterScreen(
+        viewModel: converterViewModel,
+        themeViewModel: themeViewModel,
+        localeViewModel: localeViewModel,
+      ),
+      builder: (BuildContext context, Widget? child) {
         return MaterialApp(
           onGenerateTitle: (BuildContext context) =>
               AppLocalizations.of(context).appTitle,
@@ -40,11 +45,7 @@ class QuickUnitConverterApp extends StatelessWidget {
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
           themeMode: themeViewModel.themeMode,
-          home: ConverterScreen(
-            viewModel: converterViewModel,
-            themeViewModel: themeViewModel,
-            localeViewModel: localeViewModel,
-          ),
+          home: child,
         );
       },
     );
