@@ -31,6 +31,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get categoryLength => 'Length';
 
   @override
+  String get categoryArea => 'Area';
+
+  @override
+  String get categoryVolume => 'Volume';
+
+  @override
   String get unitCelsiusName => 'Celsius';
 
   @override
@@ -38,6 +44,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unitKelvinName => 'Kelvin';
+
+  @override
+  String get unitMilligramName => 'Milligram';
 
   @override
   String get unitGramName => 'Gram';
@@ -55,6 +64,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unitPoundName => 'Pound';
 
   @override
+  String get unitOunceName => 'Ounce';
+
+  @override
+  String get unitMillimeterName => 'Millimeter';
+
+  @override
   String get unitCentimeterName => 'Centimeter';
 
   @override
@@ -65,6 +80,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unitInchName => 'Inch';
+
+  @override
+  String get unitFootName => 'Foot';
+
+  @override
+  String get unitSquareCentimeterName => 'Square centimeter';
+
+  @override
+  String get unitSquareMeterName => 'Square meter';
+
+  @override
+  String get unitHectareName => 'Hectare';
+
+  @override
+  String get unitSquareKilometerName => 'Square kilometer';
+
+  @override
+  String get unitMilliliterName => 'Milliliter';
+
+  @override
+  String get unitLiterName => 'Liter';
+
+  @override
+  String get unitCubicMeterName => 'Cubic meter';
+
+  @override
+  String get unitGallonName => 'Gallon';
 
   @override
   String get presetFreezing => 'Freezing';
@@ -118,12 +160,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get copyResultTooltip => 'Copy result';
 
   @override
+  String get copyExpressionTooltip => 'Copy full equation';
+
+  @override
   String get saveHistoryTooltip => 'Save to history';
 
   @override
   String formulaLabel(String formula) {
     return 'Formula: $formula';
   }
+
+  @override
+  String get quickCompareHeader => 'Other units';
 
   @override
   String get quickPresetsHeader => 'Quick presets';
@@ -135,8 +183,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clearAllButton => 'Clear all';
 
   @override
+  String get clearUnpinnedButton => 'Clear unpinned';
+
+  @override
+  String get historySearchHint => 'Search history...';
+
+  @override
+  String get historyFilterAll => 'All';
+
+  @override
+  String get historyFilterPinned => 'Pinned';
+
+  @override
   String get emptyHistoryMessage =>
       'No history yet. Tap the save icon (or Done on the keyboard) to save a conversion.';
+
+  @override
+  String get emptyFilteredHistoryMessage => 'No matching history entries.';
+
+  @override
+  String pinHistoryItemTooltip(String summary) {
+    return 'Pin $summary';
+  }
+
+  @override
+  String unpinHistoryItemTooltip(String summary) {
+    return 'Unpin $summary';
+  }
+
+  @override
+  String copyHistoryItemTooltip(String summary) {
+    return 'Copy $summary';
+  }
 
   @override
   String deleteHistoryItemTooltip(String summary) {
@@ -150,6 +228,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get savedToHistoryFeedback => 'Saved to history';
+
+  @override
+  String get deletedHistoryFeedback => 'Removed from history';
+
+  @override
+  String get clearedHistoryFeedback => 'Cleared history';
+
+  @override
+  String get undoAction => 'Undo';
 
   @override
   String get errorInvalidNumber => 'Please enter a valid number';

@@ -140,6 +140,18 @@ abstract class AppLocalizations {
   /// **'Length'**
   String get categoryLength;
 
+  /// Display label for the area category.
+  ///
+  /// In en, this message translates to:
+  /// **'Area'**
+  String get categoryArea;
+
+  /// Display label for the volume category.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get categoryVolume;
+
   /// Localized name for Celsius.
   ///
   /// In en, this message translates to:
@@ -157,6 +169,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Kelvin'**
   String get unitKelvinName;
+
+  /// Localized name for Milligram.
+  ///
+  /// In en, this message translates to:
+  /// **'Milligram'**
+  String get unitMilligramName;
 
   /// Localized name for Gram.
   ///
@@ -188,6 +206,18 @@ abstract class AppLocalizations {
   /// **'Pound'**
   String get unitPoundName;
 
+  /// Localized name for Ounce.
+  ///
+  /// In en, this message translates to:
+  /// **'Ounce'**
+  String get unitOunceName;
+
+  /// Localized name for Millimeter.
+  ///
+  /// In en, this message translates to:
+  /// **'Millimeter'**
+  String get unitMillimeterName;
+
   /// Localized name for Centimeter.
   ///
   /// In en, this message translates to:
@@ -211,6 +241,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Inch'**
   String get unitInchName;
+
+  /// Localized name for Foot.
+  ///
+  /// In en, this message translates to:
+  /// **'Foot'**
+  String get unitFootName;
+
+  /// Localized name for Square centimeter.
+  ///
+  /// In en, this message translates to:
+  /// **'Square centimeter'**
+  String get unitSquareCentimeterName;
+
+  /// Localized name for Square meter.
+  ///
+  /// In en, this message translates to:
+  /// **'Square meter'**
+  String get unitSquareMeterName;
+
+  /// Localized name for Hectare.
+  ///
+  /// In en, this message translates to:
+  /// **'Hectare'**
+  String get unitHectareName;
+
+  /// Localized name for Square kilometer.
+  ///
+  /// In en, this message translates to:
+  /// **'Square kilometer'**
+  String get unitSquareKilometerName;
+
+  /// Localized name for Milliliter.
+  ///
+  /// In en, this message translates to:
+  /// **'Milliliter'**
+  String get unitMilliliterName;
+
+  /// Localized name for Liter.
+  ///
+  /// In en, this message translates to:
+  /// **'Liter'**
+  String get unitLiterName;
+
+  /// Localized name for Cubic meter.
+  ///
+  /// In en, this message translates to:
+  /// **'Cubic meter'**
+  String get unitCubicMeterName;
+
+  /// Localized name for Gallon.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallon'**
+  String get unitGallonName;
 
   /// Quick preset label for 0 degrees Celsius.
   ///
@@ -302,6 +386,12 @@ abstract class AppLocalizations {
   /// **'Copy result'**
   String get copyResultTooltip;
 
+  /// Tooltip for copying the complete conversion expression.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy full equation'**
+  String get copyExpressionTooltip;
+
   /// Tooltip for the save to history icon button.
   ///
   /// In en, this message translates to:
@@ -313,6 +403,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Formula: {formula}'**
   String formulaLabel(String formula);
+
+  /// Section header for live multi-unit conversion comparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Other units'**
+  String get quickCompareHeader;
 
   /// Section header for quick reference presets.
   ///
@@ -332,11 +428,59 @@ abstract class AppLocalizations {
   /// **'Clear all'**
   String get clearAllButton;
 
+  /// Button label to clear unpinned conversion history entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear unpinned'**
+  String get clearUnpinnedButton;
+
+  /// Placeholder text for the history search input.
+  ///
+  /// In en, this message translates to:
+  /// **'Search history...'**
+  String get historySearchHint;
+
+  /// Filter chip label to display all history entries.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get historyFilterAll;
+
+  /// Filter chip label to display pinned history entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get historyFilterPinned;
+
   /// Message shown when conversion history is empty.
   ///
   /// In en, this message translates to:
   /// **'No history yet. Tap the save icon (or Done on the keyboard) to save a conversion.'**
   String get emptyHistoryMessage;
+
+  /// Message shown when history filters return no matches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching history entries.'**
+  String get emptyFilteredHistoryMessage;
+
+  /// Accessible tooltip for pinning a specific history entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin {summary}'**
+  String pinHistoryItemTooltip(String summary);
+
+  /// Accessible tooltip for unpinning a specific history entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin {summary}'**
+  String unpinHistoryItemTooltip(String summary);
+
+  /// Accessible tooltip for copying a specific history entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy {summary}'**
+  String copyHistoryItemTooltip(String summary);
 
   /// Accessible tooltip for removing a specific history entry.
   ///
@@ -355,6 +499,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved to history'**
   String get savedToHistoryFeedback;
+
+  /// Snackbar feedback after removing a history entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from history'**
+  String get deletedHistoryFeedback;
+
+  /// Snackbar feedback after clearing history entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared history'**
+  String get clearedHistoryFeedback;
+
+  /// Snackbar action label to restore deleted history entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undoAction;
 
   /// Validation error when the input cannot be parsed as a finite number.
   ///

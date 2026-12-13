@@ -10,24 +10,7 @@ class CategorySelector extends StatelessWidget {
     required this.onSelected,
   });
 
-  static const double _wideLayoutMinWidth = 420.0;
-  static const double _maxInlineTextScale = 1.15;
-  static const WidgetStatePropertyAll<Size> _minSegmentSize =
-      WidgetStatePropertyAll<Size>(Size(48, 48));
-  static const ButtonStyle _stackedButtonStyle = ButtonStyle(
-    tapTargetSize: MaterialTapTargetSize.padded,
-    minimumSize: _minSegmentSize,
-    padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
-      EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-    ),
-  );
-  static const ButtonStyle _inlineButtonStyle = ButtonStyle(
-    tapTargetSize: MaterialTapTargetSize.padded,
-    minimumSize: _minSegmentSize,
-    padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
-      EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-    ),
-  );
+  static const double _minTapTargetExtent = 48.0;
 
   final List<UnitCategory> categories;
   final UnitCategory selected;
@@ -35,77 +18,55 @@ class CategorySelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final ColorScheme colors = Theme.of(context).colorScheme;
     final ConverterLocalizer localizer = ConverterLocalizer.of(context);
 
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final bool useStackedSegments =
-            constraints.maxWidth < _wideLayoutMinWidth ||
-            textScale > _maxInlineTextScale;
-
-        return SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<UnitCategory>(
-            showSelectedIcon: false,
-            style: useStackedSegments
-                ? _stackedButtonStyle
-                : _inlineButtonStyle,
-            segments: categories
-                .map(
-                  (UnitCategory category) => _buildSegment(
-                    category: category,
-                    label: localizer.categoryLabel(category),
-                    stacked: useStackedSegments,
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: categories
+          .map((UnitCategory category) {
+            final bool isSelected = category == selected;
+            return ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: _minTapTargetExtent,
+                minHeight: _minTapTargetExtent,
+              ),
+              child: ChoiceChip(
+                key: Key('category_chip_${category.name}'),
+                showCheckmark: false,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                selected: isSelected,
+                selectedColor: colors.secondaryContainer,
+                side: BorderSide(
+                  color: isSelected ? colors.primary : colors.outline,
+                  width: isSelected ? 1.5 : 1.0,
+                ),
+                avatar: Icon(
+                  _iconFor(category),
+                  size: 18,
+                  color: isSelected
+                      ? colors.onSecondaryContainer
+                      : colors.onSurfaceVariant,
+                ),
+                label: Text(
+                  localizer.categoryLabel(category),
+                  style: TextStyle(
+                    color: isSelected
+                        ? colors.onSecondaryContainer
+                        : colors.onSurface,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   ),
-                )
-                .toList(growable: false),
-            selected: <UnitCategory>{selected},
-            onSelectionChanged: (Set<UnitCategory> selection) {
-              if (selection.isNotEmpty) {
-                onSelected(selection.first);
-              }
-            },
-          ),
-        );
-      },
-    );
-  }
-
-  ButtonSegment<UnitCategory> _buildSegment({
-    required UnitCategory category,
-    required String label,
-    required bool stacked,
-  }) {
-    final IconData iconData = _iconFor(category);
-    if (stacked) {
-      return ButtonSegment<UnitCategory>(
-        value: category,
-        label: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(iconData, size: 18),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              softWrap: true,
-              maxLines: 2,
-            ),
-          ],
-        ),
-      );
-    }
-
-    return ButtonSegment<UnitCategory>(
-      value: category,
-      icon: Icon(iconData, size: 18),
-      label: Text(
-        label,
-        textAlign: TextAlign.center,
-        maxLines: 1,
-        softWrap: false,
-      ),
+                ),
+                onSelected: (bool nextSelected) {
+                  if (nextSelected && !isSelected) {
+                    onSelected(category);
+                  }
+                },
+              ),
+            );
+          })
+          .toList(growable: false),
     );
   }
 
@@ -114,6 +75,8 @@ class CategorySelector extends StatelessWidget {
       UnitCategory.temperature => Icons.thermostat_rounded,
       UnitCategory.mass => Icons.scale_rounded,
       UnitCategory.length => Icons.straighten_rounded,
+      UnitCategory.area => Icons.square_foot_rounded,
+      UnitCategory.volume => Icons.water_drop_rounded,
     };
   }
 }

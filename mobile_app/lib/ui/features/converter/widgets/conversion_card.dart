@@ -70,6 +70,7 @@ class ConversionCard extends StatelessWidget {
     required this.onToUnitChanged,
     required this.onSwapPressed,
     required this.onCopyPressed,
+    this.onCopyExpressionPressed,
     required this.onSavePressed,
   });
 
@@ -99,6 +100,7 @@ class ConversionCard extends StatelessWidget {
   final ValueChanged<MeasurementUnit> onToUnitChanged;
   final VoidCallback onSwapPressed;
   final VoidCallback onCopyPressed;
+  final VoidCallback? onCopyExpressionPressed;
   final VoidCallback onSavePressed;
 
   static Widget? _hideCharacterCounter(
@@ -192,6 +194,16 @@ class ConversionCard extends StatelessWidget {
                         ?.copyWith(color: colors.onSurfaceVariant),
                   ),
                 ),
+                if (!hasError &&
+                    formattedOutput != null &&
+                    onCopyExpressionPressed != null)
+                  IconButton(
+                    key: const Key('copy_expression_button'),
+                    tooltip: l10n.copyExpressionTooltip,
+                    onPressed: onCopyExpressionPressed,
+                    color: colors.onSurfaceVariant,
+                    icon: const Icon(Icons.copy_all_rounded, size: 20),
+                  ),
               ],
             ),
           ],

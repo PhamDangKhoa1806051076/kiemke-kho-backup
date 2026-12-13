@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stocktaking_app/domain/converters/converter_registry.dart';
 import 'package:stocktaking_app/domain/converters/length_units.dart';
 import 'package:stocktaking_app/domain/converters/mass_units.dart';
 import 'package:stocktaking_app/domain/converters/temperature_converter.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
+import 'package:stocktaking_app/domain/models/measurement_unit.dart';
 import 'package:stocktaking_app/domain/models/unit_category.dart';
 import 'package:stocktaking_app/l10n/generated/app_localizations_en.dart';
 import 'package:stocktaking_app/l10n/generated/app_localizations_vi.dart';
@@ -85,7 +87,32 @@ void main() {
       );
       expect(en.formatHistorySummary(entry), '1 g = 0.000001 t');
       expect(vi.formatHistorySummary(entry), '1 g = 0.000001 tấn');
+      expect(en.formatExpression(tonSuccess), '1 g = 0.000001 t');
+      expect(vi.formatExpression(tonSuccess), '1 g = 0.000001 tấn');
     });
+
+    test(
+      'covers EN and VI translations for every registered category and unit',
+      () {
+        final ConverterRegistry registry = ConverterRegistry.standard();
+        for (final UnitCategory category in registry.categories) {
+          expect(en.categoryLabel(category), isNotEmpty);
+          expect(vi.categoryLabel(category), isNotEmpty);
+
+          for (final MeasurementUnit unit
+              in registry.converterFor(category).units) {
+            expect(en.unitName(unit), isNotEmpty);
+            expect(vi.unitName(unit), isNotEmpty);
+            expect(en.unitSymbol(unit), isNotEmpty);
+            expect(vi.unitSymbol(unit), isNotEmpty);
+          }
+        }
+        expect(en.categoryLabel(UnitCategory.area), 'Area');
+        expect(vi.categoryLabel(UnitCategory.area), 'Diện tích');
+        expect(en.categoryLabel(UnitCategory.volume), 'Volume');
+        expect(vi.categoryLabel(UnitCategory.volume), 'Thể tích');
+      },
+    );
 
     test('localizes all ConversionErrorType variants in EN and VI', () {
       expect(

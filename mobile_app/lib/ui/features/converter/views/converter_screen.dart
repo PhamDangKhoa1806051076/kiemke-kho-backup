@@ -12,6 +12,7 @@ import 'package:stocktaking_app/ui/core/l10n/converter_localizer.dart';
 import 'package:stocktaking_app/ui/core/l10n/locale_view_model.dart';
 import 'package:stocktaking_app/ui/core/theme/theme_view_model.dart';
 import 'package:stocktaking_app/ui/features/converter/view_models/converter_view_model.dart';
+import 'package:stocktaking_app/ui/features/converter/widgets/alternative_conversions_section.dart';
 import 'package:stocktaking_app/ui/features/converter/widgets/category_selector.dart';
 import 'package:stocktaking_app/ui/features/converter/widgets/conversion_card.dart';
 import 'package:stocktaking_app/ui/features/converter/widgets/history_section.dart';
@@ -91,16 +92,75 @@ class _ConverterScreenState extends State<ConverterScreen> {
     _syncController(widget.viewModel.rawInput);
   }
 
+  Future<void> _copyTextToClipboard(AppLocalizations l10n, String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) {
+      return;
+    }
+    _showFeedback(l10n.copiedFeedback(text));
+  }
+
   Future<void> _handleCopyResult(ConverterLocalizer localizer) async {
     final String? output = localizer.formatOutput(widget.viewModel.outcome);
     if (output == null) {
       return;
     }
-    await Clipboard.setData(ClipboardData(text: output));
-    if (!mounted) {
+    await _copyTextToClipboard(localizer.l10n, output);
+  }
+
+  Future<void> _handleCopyExpression(ConverterLocalizer localizer) async {
+    final ConversionOutcome? outcome = widget.viewModel.outcome;
+    if (outcome is! ConversionSuccess) {
       return;
     }
-    _showFeedback(localizer.l10n.copiedFeedback(output));
+    await _copyTextToClipboard(
+      localizer.l10n,
+      localizer.formatExpression(outcome),
+    );
+  }
+
+  Future<void> _handleCopyHistoryEntry(
+    ConverterLocalizer localizer,
+    ConversionHistoryEntry entry,
+  ) async {
+    await _copyTextToClipboard(
+      localizer.l10n,
+      localizer.formatHistorySummary(entry),
+    );
+  }
+
+  Future<void> _handleDeleteHistoryAt(AppLocalizations l10n, int index) async {
+    final List<ConversionHistoryEntry> previous = widget.viewModel.history;
+    final ConversionHistoryEntry? removed = await widget.viewModel
+        .removeHistoryAt(index);
+    if (!mounted || removed == null) {
+      return;
+    }
+    _showUndoFeedback(
+      message: l10n.deletedHistoryFeedback,
+      undoLabel: l10n.undoAction,
+      onUndo: () => _runSafely(
+        () => widget.viewModel.restoreHistorySnapshot(previous),
+        contextLabel: 'undoDeleteHistory',
+      ),
+    );
+  }
+
+  Future<void> _handleClearHistory(AppLocalizations l10n) async {
+    final bool includePinned = !widget.viewModel.hasUnpinnedHistory;
+    final List<ConversionHistoryEntry> previous = await widget.viewModel
+        .clearHistory(includePinned: includePinned);
+    if (!mounted || previous.isEmpty) {
+      return;
+    }
+    _showUndoFeedback(
+      message: l10n.clearedHistoryFeedback,
+      undoLabel: l10n.undoAction,
+      onUndo: () => _runSafely(
+        () => widget.viewModel.restoreHistorySnapshot(previous),
+        contextLabel: 'undoClearHistory',
+      ),
+    );
   }
 
   Future<void> _handleSaveHistory(AppLocalizations l10n) async {
@@ -150,6 +210,23 @@ class _ConverterScreenState extends State<ConverterScreen> {
           content: Text(message),
           behavior: SnackBarBehavior.floating,
           duration: _feedbackDuration,
+        ),
+      );
+  }
+
+  void _showUndoFeedback({
+    required String message,
+    required String undoLabel,
+    required VoidCallback onUndo,
+  }) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          duration: _feedbackDuration,
+          action: SnackBarAction(label: undoLabel, onPressed: onUndo),
         ),
       );
   }
@@ -260,10 +337,28 @@ class _ConverterScreenState extends State<ConverterScreen> {
                               () => _handleCopyResult(cardLocalizer),
                               contextLabel: 'copyResult',
                             ),
+                            onCopyExpressionPressed: () => _runSafely(
+                              () => _handleCopyExpression(cardLocalizer),
+                              contextLabel: 'copyExpression',
+                            ),
                             onSavePressed: () => _runSafely(
                               () => _handleSaveHistory(cardL10n),
                               contextLabel: 'saveHistory',
                             ),
+                          );
+                        },
+                  ),
+                  _ListenableSelector<List<ConversionSuccess>>(
+                    listenable: widget.viewModel,
+                    selector: () => widget.viewModel.alternativeConversions,
+                    builder:
+                        (
+                          BuildContext context,
+                          List<ConversionSuccess> alternatives,
+                        ) {
+                          return AlternativeConversionsSection(
+                            conversions: alternatives,
+                            onUnitSelected: widget.viewModel.selectToUnit,
                           );
                         },
                   ),
@@ -287,15 +382,32 @@ class _ConverterScreenState extends State<ConverterScreen> {
                           BuildContext context,
                           List<ConversionHistoryEntry> history,
                         ) {
+                          final ConverterLocalizer historyLocalizer =
+                              ConverterLocalizer.of(context);
                           return HistorySection(
                             entries: history,
                             onEntryTapped: _handleRestoreHistory,
+                            onTogglePin: (int index) => _runSafely(
+                              () => widget.viewModel.toggleHistoryPin(index),
+                              contextLabel: 'toggleHistoryPin',
+                            ),
+                            onCopyEntry: (ConversionHistoryEntry entry) =>
+                                _runSafely(
+                                  () => _handleCopyHistoryEntry(
+                                    historyLocalizer,
+                                    entry,
+                                  ),
+                                  contextLabel: 'copyHistoryEntry',
+                                ),
                             onDeleteAt: (int index) => _runSafely(
-                              () => widget.viewModel.removeHistoryAt(index),
+                              () => _handleDeleteHistoryAt(
+                                historyLocalizer.l10n,
+                                index,
+                              ),
                               contextLabel: 'removeHistoryAt',
                             ),
                             onClearAll: () => _runSafely(
-                              widget.viewModel.clearHistory,
+                              () => _handleClearHistory(historyLocalizer.l10n),
                               contextLabel: 'clearHistory',
                             ),
                           );

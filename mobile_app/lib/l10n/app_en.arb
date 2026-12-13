@@ -28,6 +28,14 @@
   "@categoryLength": {
     "description": "Display label for the length category."
   },
+  "categoryArea": "Area",
+  "@categoryArea": {
+    "description": "Display label for the area category."
+  },
+  "categoryVolume": "Volume",
+  "@categoryVolume": {
+    "description": "Display label for the volume category."
+  },
   "unitCelsiusName": "Celsius",
   "@unitCelsiusName": {
     "description": "Localized name for Celsius."
@@ -39,6 +47,10 @@
   "unitKelvinName": "Kelvin",
   "@unitKelvinName": {
     "description": "Localized name for Kelvin."
+  },
+  "unitMilligramName": "Milligram",
+  "@unitMilligramName": {
+    "description": "Localized name for Milligram."
   },
   "unitGramName": "Gram",
   "@unitGramName": {
@@ -60,6 +72,14 @@
   "@unitPoundName": {
     "description": "Localized name for Pound."
   },
+  "unitOunceName": "Ounce",
+  "@unitOunceName": {
+    "description": "Localized name for Ounce."
+  },
+  "unitMillimeterName": "Millimeter",
+  "@unitMillimeterName": {
+    "description": "Localized name for Millimeter."
+  },
   "unitCentimeterName": "Centimeter",
   "@unitCentimeterName": {
     "description": "Localized name for Centimeter."
@@ -75,6 +95,42 @@
   "unitInchName": "Inch",
   "@unitInchName": {
     "description": "Localized name for Inch."
+  },
+  "unitFootName": "Foot",
+  "@unitFootName": {
+    "description": "Localized name for Foot."
+  },
+  "unitSquareCentimeterName": "Square centimeter",
+  "@unitSquareCentimeterName": {
+    "description": "Localized name for Square centimeter."
+  },
+  "unitSquareMeterName": "Square meter",
+  "@unitSquareMeterName": {
+    "description": "Localized name for Square meter."
+  },
+  "unitHectareName": "Hectare",
+  "@unitHectareName": {
+    "description": "Localized name for Hectare."
+  },
+  "unitSquareKilometerName": "Square kilometer",
+  "@unitSquareKilometerName": {
+    "description": "Localized name for Square kilometer."
+  },
+  "unitMilliliterName": "Milliliter",
+  "@unitMilliliterName": {
+    "description": "Localized name for Milliliter."
+  },
+  "unitLiterName": "Liter",
+  "@unitLiterName": {
+    "description": "Localized name for Liter."
+  },
+  "unitCubicMeterName": "Cubic meter",
+  "@unitCubicMeterName": {
+    "description": "Localized name for Cubic meter."
+  },
+  "unitGallonName": "Gallon",
+  "@unitGallonName": {
+    "description": "Localized name for Gallon."
   },
   "presetFreezing": "Freezing",
   "@presetFreezing": {
@@ -146,6 +202,10 @@
   "@copyResultTooltip": {
     "description": "Tooltip for the copy result icon button."
   },
+  "copyExpressionTooltip": "Copy full equation",
+  "@copyExpressionTooltip": {
+    "description": "Tooltip for copying the complete conversion expression."
+  },
   "saveHistoryTooltip": "Save to history",
   "@saveHistoryTooltip": {
     "description": "Tooltip for the save to history icon button."
@@ -159,6 +219,10 @@
       }
     }
   },
+  "quickCompareHeader": "Other units",
+  "@quickCompareHeader": {
+    "description": "Section header for live multi-unit conversion comparison."
+  },
   "quickPresetsHeader": "Quick presets",
   "@quickPresetsHeader": {
     "description": "Section header for quick reference presets."
@@ -171,9 +235,56 @@
   "@clearAllButton": {
     "description": "Button label to clear all conversion history."
   },
+  "clearUnpinnedButton": "Clear unpinned",
+  "@clearUnpinnedButton": {
+    "description": "Button label to clear unpinned conversion history entries."
+  },
+  "historySearchHint": "Search history...",
+  "@historySearchHint": {
+    "description": "Placeholder text for the history search input."
+  },
+  "historyFilterAll": "All",
+  "@historyFilterAll": {
+    "description": "Filter chip label to display all history entries."
+  },
+  "historyFilterPinned": "Pinned",
+  "@historyFilterPinned": {
+    "description": "Filter chip label to display pinned history entries."
+  },
   "emptyHistoryMessage": "No history yet. Tap the save icon (or Done on the keyboard) to save a conversion.",
   "@emptyHistoryMessage": {
     "description": "Message shown when conversion history is empty."
+  },
+  "emptyFilteredHistoryMessage": "No matching history entries.",
+  "@emptyFilteredHistoryMessage": {
+    "description": "Message shown when history filters return no matches."
+  },
+  "pinHistoryItemTooltip": "Pin {summary}",
+  "@pinHistoryItemTooltip": {
+    "description": "Accessible tooltip for pinning a specific history entry.",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "unpinHistoryItemTooltip": "Unpin {summary}",
+  "@unpinHistoryItemTooltip": {
+    "description": "Accessible tooltip for unpinning a specific history entry.",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "copyHistoryItemTooltip": "Copy {summary}",
+  "@copyHistoryItemTooltip": {
+    "description": "Accessible tooltip for copying a specific history entry.",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
   },
   "deleteHistoryItemTooltip": "Delete item {summary}",
   "@deleteHistoryItemTooltip": {
@@ -196,6 +307,18 @@
   "savedToHistoryFeedback": "Saved to history",
   "@savedToHistoryFeedback": {
     "description": "Snackbar feedback after saving a conversion to history."
+  },
+  "deletedHistoryFeedback": "Removed from history",
+  "@deletedHistoryFeedback": {
+    "description": "Snackbar feedback after removing a history entry."
+  },
+  "clearedHistoryFeedback": "Cleared history",
+  "@clearedHistoryFeedback": {
+    "description": "Snackbar feedback after clearing history entries."
+  },
+  "undoAction": "Undo",
+  "@undoAction": {
+    "description": "Snackbar action label to restore deleted history entries."
   },
   "errorInvalidNumber": "Please enter a valid number",
   "@errorInvalidNumber": {

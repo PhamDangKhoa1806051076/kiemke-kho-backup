@@ -31,6 +31,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get categoryLength => 'Độ dài';
 
   @override
+  String get categoryArea => 'Diện tích';
+
+  @override
+  String get categoryVolume => 'Thể tích';
+
+  @override
   String get unitCelsiusName => 'Độ C';
 
   @override
@@ -38,6 +44,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get unitKelvinName => 'Kelvin';
+
+  @override
+  String get unitMilligramName => 'Miligram';
 
   @override
   String get unitGramName => 'Gram';
@@ -55,6 +64,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get unitPoundName => 'Pound';
 
   @override
+  String get unitOunceName => 'Ounce';
+
+  @override
+  String get unitMillimeterName => 'Milimet';
+
+  @override
   String get unitCentimeterName => 'Centimet';
 
   @override
@@ -65,6 +80,33 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get unitInchName => 'Inch';
+
+  @override
+  String get unitFootName => 'Foot';
+
+  @override
+  String get unitSquareCentimeterName => 'Centimet vuông';
+
+  @override
+  String get unitSquareMeterName => 'Mét vuông';
+
+  @override
+  String get unitHectareName => 'Hecta';
+
+  @override
+  String get unitSquareKilometerName => 'Kilomet vuông';
+
+  @override
+  String get unitMilliliterName => 'Mililit';
+
+  @override
+  String get unitLiterName => 'Lít';
+
+  @override
+  String get unitCubicMeterName => 'Mét khối';
+
+  @override
+  String get unitGallonName => 'Gallon';
 
   @override
   String get presetFreezing => 'Đóng băng';
@@ -117,12 +159,18 @@ class AppLocalizationsVi extends AppLocalizations {
   String get copyResultTooltip => 'Sao chép kết quả';
 
   @override
+  String get copyExpressionTooltip => 'Sao chép cả phép đổi';
+
+  @override
   String get saveHistoryTooltip => 'Lưu vào lịch sử';
 
   @override
   String formulaLabel(String formula) {
     return 'Công thức: $formula';
   }
+
+  @override
+  String get quickCompareHeader => 'Quy đổi nhanh các đơn vị khác';
 
   @override
   String get quickPresetsHeader => 'Mốc tham khảo nhanh';
@@ -134,8 +182,38 @@ class AppLocalizationsVi extends AppLocalizations {
   String get clearAllButton => 'Xóa tất cả';
 
   @override
+  String get clearUnpinnedButton => 'Xóa chưa ghim';
+
+  @override
+  String get historySearchHint => 'Tìm trong lịch sử...';
+
+  @override
+  String get historyFilterAll => 'Tất cả';
+
+  @override
+  String get historyFilterPinned => 'Đã ghim';
+
+  @override
   String get emptyHistoryMessage =>
       'Chưa có lịch sử. Nhấn biểu tượng lưu (hoặc Done trên bàn phím) để lưu phép chuyển đổi.';
+
+  @override
+  String get emptyFilteredHistoryMessage => 'Không có mục lịch sử phù hợp.';
+
+  @override
+  String pinHistoryItemTooltip(String summary) {
+    return 'Ghim $summary';
+  }
+
+  @override
+  String unpinHistoryItemTooltip(String summary) {
+    return 'Bỏ ghim $summary';
+  }
+
+  @override
+  String copyHistoryItemTooltip(String summary) {
+    return 'Sao chép $summary';
+  }
 
   @override
   String deleteHistoryItemTooltip(String summary) {
@@ -149,6 +227,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get savedToHistoryFeedback => 'Đã lưu vào lịch sử';
+
+  @override
+  String get deletedHistoryFeedback => 'Đã xóa khỏi lịch sử';
+
+  @override
+  String get clearedHistoryFeedback => 'Đã xóa lịch sử';
+
+  @override
+  String get undoAction => 'Hoàn tác';
 
   @override
   String get errorInvalidNumber => 'Vui lòng nhập một số hợp lệ';

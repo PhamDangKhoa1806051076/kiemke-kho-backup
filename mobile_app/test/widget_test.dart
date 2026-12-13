@@ -10,6 +10,7 @@ import 'package:stocktaking_app/domain/converters/length_units.dart';
 import 'package:stocktaking_app/domain/converters/mass_units.dart';
 import 'package:stocktaking_app/domain/converters/temperature_converter.dart';
 import 'package:stocktaking_app/domain/models/conversion_outcome.dart';
+import 'package:stocktaking_app/domain/models/converter_selection.dart';
 import 'package:stocktaking_app/domain/models/measurement_unit.dart';
 import 'package:stocktaking_app/domain/models/unit_category.dart';
 import 'package:stocktaking_app/ui/core/l10n/app_language.dart';
@@ -25,9 +26,11 @@ import 'package:stocktaking_app/ui/features/converter/widgets/quick_presets_sect
 final class _FakePreferencesRepository
     implements
         ConversionHistoryRepository,
+        ConverterSelectionRepository,
         ThemePreferenceRepository,
         LocalePreferenceRepository {
   List<ConversionHistoryEntry> _history = const <ConversionHistoryEntry>[];
+  ConverterSelection? _selection;
   bool? _isDarkMode;
   String? _languageCode;
 
@@ -37,6 +40,14 @@ final class _FakePreferencesRepository
   @override
   Future<void> saveHistory(List<ConversionHistoryEntry> entries) async {
     _history = List<ConversionHistoryEntry>.of(entries);
+  }
+
+  @override
+  Future<ConverterSelection?> loadSelection() async => _selection;
+
+  @override
+  Future<void> saveSelection(ConverterSelection selection) async {
+    _selection = selection;
   }
 
   @override
@@ -87,6 +98,7 @@ void main() {
     converterViewModel = ConverterViewModel(
       registry: ConverterRegistry.standard(),
       historyRepository: fakeRepo,
+      selectionRepository: fakeRepo,
       clock: () => DateTime(2026, 12, 8, 16, 15),
     );
     themeViewModel = ThemeViewModel(repository: fakeRepo);
@@ -903,6 +915,217 @@ void main() {
         ),
         isTrue,
       );
+    },
+  );
+
+  testWidgets(
+    'supports Area and Volume categories, multi-unit comparison taps, and copy equation',
+    (WidgetTester tester) async {
+      String? copiedText;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (
+            MethodCall call,
+          ) async {
+            if (call.method == 'Clipboard.setData') {
+              final Map<Object?, Object?> args =
+                  call.arguments as Map<Object?, Object?>;
+              copiedText = args['text'] as String?;
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      await tester.pumpWidget(buildApp());
+
+      // Switch to Area, enter 1 m², and tap comparison chip for hectare.
+      await tester.tap(find.byKey(const Key('category_chip_area')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('converter_input_field')),
+        '1',
+      );
+      await tester.pump();
+
+      expect(find.text('10000 cm²'), findsOneWidget);
+      expect(find.text('0.0001 ha'), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const Key('compare_unit_hectare')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('compare_unit_hectare')));
+      await tester.pump();
+      expect(find.text('0.0001 ha'), findsOneWidget);
+
+      // Copy full conversion equation via copy_expression_button.
+      await tester.ensureVisible(
+        find.byKey(const Key('copy_expression_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('copy_expression_button')));
+      await tester.pump();
+
+      expect(copiedText, '1 m² = 0.0001 ha');
+      expect(find.text('Đã sao chép: 1 m² = 0.0001 ha'), findsOneWidget);
+
+      // Switch to Volume and verify conversion.
+      await tester.ensureVisible(find.byKey(const Key('category_chip_volume')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('category_chip_volume')));
+      await tester.pumpAndSettle();
+      expect(find.text('1000 mL'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'supports pinning, copying, searching, filtering, and undoing history mutations',
+    (WidgetTester tester) async {
+      String? copiedText;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (
+            MethodCall call,
+          ) async {
+            if (call.method == 'Clipboard.setData') {
+              final Map<Object?, Object?> args =
+                  call.arguments as Map<Object?, Object?>;
+              copiedText = args['text'] as String?;
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      await tester.pumpWidget(buildApp());
+
+      final Finder inputFinder = find.byKey(const Key('converter_input_field'));
+      await tester.enterText(inputFinder, '37');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('save_history_button')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('category_chip_mass')));
+      await tester.pumpAndSettle();
+      await tester.enterText(inputFinder, '2');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('save_history_button')));
+      await tester.pumpAndSettle();
+
+      // Pin the older temperature entry (index 1) -> moves to index 0.
+      final Finder pinSecond = find.byKey(const Key('pin_history_1'));
+      await tester.ensureVisible(pinSecond);
+      await tester.pumpAndSettle();
+      await tester.tap(pinSecond);
+      await tester.pumpAndSettle();
+
+      expect(converterViewModel.history.first.isPinned, isTrue);
+      expect(
+        converterViewModel.history.first.category,
+        UnitCategory.temperature,
+      );
+      expect(find.text('Xóa chưa ghim'), findsOneWidget);
+
+      // Copy pinned history item directly.
+      await tester.ensureVisible(find.byKey(const Key('copy_history_0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('copy_history_0')));
+      await tester.pumpAndSettle();
+      expect(copiedText, '37 °C = 98.6 °F');
+
+      // Filter by pinned.
+      await tester.ensureVisible(
+        find.byKey(const Key('history_filter_pinned')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('history_filter_pinned')));
+      await tester.pumpAndSettle();
+      expect(find.text('37 °C = 98.6 °F'), findsOneWidget);
+      expect(find.text('2 kg = 2000 g'), findsNothing);
+
+      // Reset to All and search by keyword.
+      await tester.tap(find.byKey(const Key('history_filter_all')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('history_search_field')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('history_search_field')),
+        '2000',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('2 kg = 2000 g'), findsOneWidget);
+      expect(find.text('37 °C = 98.6 °F'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('clear_history_search_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('37 °C = 98.6 °F'), findsOneWidget);
+
+      // Clear unpinned -> keeps pinned entry and offers Undo.
+      await tester.ensureVisible(find.byKey(const Key('clear_history_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('clear_history_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('37 °C = 98.6 °F'), findsOneWidget);
+      expect(find.text('2 kg = 2000 g'), findsNothing);
+      expect(find.text('Hoàn tác'), findsOneWidget);
+
+      await tester.tap(find.text('Hoàn tác'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 kg = 2000 g'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'renders all 5 categories, multi-unit comparison, and history controls without overflow on 320px at 1.5x scale',
+    (WidgetTester tester) async {
+      setViewportSize(tester, const Size(320, 640), textScale: 1.5);
+      await fakeRepo.saveHistory(<ConversionHistoryEntry>[
+        ConversionHistoryEntry(
+          category: UnitCategory.temperature,
+          inputValue: 37,
+          fromUnit: TemperatureUnits.celsius,
+          outputValue: 98.6,
+          toUnit: TemperatureUnits.fahrenheit,
+          timestamp: DateTime(2026, 12, 8, 16, 15),
+          rawInput: '37',
+          isPinned: true,
+        ),
+        ConversionHistoryEntry(
+          category: UnitCategory.mass,
+          inputValue: 2,
+          fromUnit: MassUnits.kilogram,
+          outputValue: 2000,
+          toUnit: MassUnits.gram,
+          timestamp: DateTime(2026, 12, 8, 16, 10),
+          rawInput: '2',
+        ),
+      ]);
+      await converterViewModel.initialize();
+
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      for (final UnitCategory category in UnitCategory.values) {
+        final Finder chip = find.byKey(Key('category_chip_${category.name}'));
+        await tester.ensureVisible(chip);
+        await tester.pumpAndSettle();
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+
+      await tester.ensureVisible(
+        find.byKey(const Key('converter_input_field')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('converter_input_field')),
+        '5',
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     },
   );
 }
