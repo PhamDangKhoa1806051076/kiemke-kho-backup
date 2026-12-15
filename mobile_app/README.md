@@ -1,17 +1,20 @@
-# stocktaking_app
+# stocktaking_app (QL17-M Mobile App)
 
-Ứng dụng chuyển đổi đơn vị nhanh (v0.1 cho dự án QL17-M).
+Ứng dụng di động kiểm kê kho bằng quét mã vạch tích hợp Chatbot AI (dự án **QL17-M** – Nhóm CLAUDE).
 
-## Getting Started
+## Giao diện MVP đã triển khai (`M01`–`M08`)
+- `M01` · Đăng nhập (`M01LoginScreen`)
+- `M02` · Đổi mật khẩu / Quên mật khẩu (`M02ChangePasswordScreen`)
+- `M03` · Phiên kiểm kê được phân công & tiến độ (`M03SessionsScreen`)
+- `M04` · Camera quét mã vạch (`M04ScannerScreen`)
+- `M05` · Nhập số lượng sau khi quét (`M05QuantitySheet`)
+- `M06` · Popup cảnh báo quét trùng: cộng dồn / kiểm lại (`M06DuplicateDialog`)
+- `M07` · Offline – lưu tạm & hàng chờ đồng bộ (`M07OfflineSyncScreen`)
+- `M08` · Chatbot AI hướng dẫn 24/7 (`M08ChatbotScreen`)
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Kiểm tra
+```bash
+flutter pub get
+flutter analyze
+flutter test
+```
