@@ -1,8 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stocktaking_app/data/repositories/preferences_repository.dart';
 import 'package:stocktaking_app/ui/core/l10n/app_language.dart';
 import 'package:stocktaking_app/ui/core/l10n/locale_view_model.dart';
+
+final class _CompleterLocaleRepository implements LocalePreferenceRepository {
+  final Completer<String?> loadCompleter = Completer<String?>();
+
+  @override
+  Future<String?> loadLanguageCode() => loadCompleter.future;
+
+  @override
+  Future<void> saveLanguageCode(String languageCode) async {}
+}
 
 final class _ThrowingLocaleRepository implements LocalePreferenceRepository {
   @override
@@ -78,6 +90,18 @@ void main() {
         completes,
       );
       expect(viewModel.language, AppLanguage.english);
+    });
+
+    test('skips notifications if disposed while initialize is pending', () async {
+      final _CompleterLocaleRepository repo = _CompleterLocaleRepository();
+      final LocaleViewModel viewModel = LocaleViewModel(repository: repo);
+
+      final Future<void> pendingInit = viewModel.initialize();
+      viewModel.dispose();
+      repo.loadCompleter.complete('en');
+
+      await expectLater(pendingInit, completes);
+      expect(viewModel.language, AppLanguage.vietnamese);
     });
   });
 }

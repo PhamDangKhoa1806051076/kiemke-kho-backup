@@ -1,17 +1,30 @@
-# stocktaking_app
+# UnitSwap (`mobile_app`)
 
-Ứng dụng chuyển đổi đơn vị nhanh (v0.1 cho dự án QL17-M).
+Ứng dụng di động Flutter chuyển đổi đơn vị nhanh (`UnitSwap` v1.0.0) thuộc dự án **QL17-M** (Nhóm CLAUDE).
 
-## Getting Started
+## Tính năng chính
+- Chuyển đổi trực tiếp theo thời gian thực cho các nhóm đơn vị: **Nhiệt độ** (`°C`, `°F`, `K`), **Khối lượng** (`g`, `kg`, `tấn`, `lb`), và **Độ dài** (`cm`, `m`, `km`, `in`).
+- Hỗ trợ mốc tham khảo nhanh (Quick presets), đảo chiều đơn vị, sao chép kết quả và lưu lịch sử chuyển đổi gần đây.
+- Đa ngôn ngữ **Tiếng Việt / English** (`flutter_localizations` + `l10n`), giao diện **Sáng / Tối** (WCAG AA) và lưu tùy chọn cục bộ bằng `shared_preferences`.
 
-This project is a starting point for a Flutter application.
+## Cấu trúc mã nguồn
+- `lib/domain/`: Mô hình dữ liệu, bộ quy đổi (`TemperatureConverter`, `LinearUnitConverter`, `ConverterRegistry`) và định dạng số (`NumberFormatter`).
+- `lib/data/`: Repository lưu trữ cục bộ (`SharedPreferencesRepository`, `InMemoryPreferencesRepository`).
+- `lib/ui/`: Giao diện người dùng, ViewModel (`ConverterViewModel`, `ThemeViewModel`, `LocaleViewModel`), theme và helper bản địa hóa.
+- `lib/l10n/`: Tệp chuỗi ngôn ngữ `app_vi.arb`, `app_en.arb` và mã sinh tự động.
+- `test/`: Unit test cho domain/data/ViewModel và widget/a11y test toàn màn hình.
 
-A few resources to get you started if this is your first Flutter project:
+## Hướng dẫn phát triển & kiểm thử
+```bash
+flutter pub get
+flutter gen-l10n
+flutter analyze
+flutter test
+flutter run
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Cấu hình ký bản phát hành Android (Release Signing)
+Bản build release yêu cầu cấu hình upload keystore thật và không fallback sang debug key:
+1. Sao chép `android/key.properties.example` thành `android/key.properties`.
+2. Điền thông tin `storeFile`, `storePassword`, `keyAlias`, `keyPassword` của production keystore.
+3. Không commit `android/key.properties` hay tệp `.jks` lên Git (đã được loại trừ trong `.gitignore`).

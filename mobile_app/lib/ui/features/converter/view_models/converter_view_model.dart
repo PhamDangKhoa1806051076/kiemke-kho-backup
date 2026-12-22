@@ -419,7 +419,7 @@ final class ConverterViewModel extends ChangeNotifier {
 
   void _recompute() {
     final String trimmed = _rawInput.trim();
-    if (trimmed.isEmpty || _isIncompleteSignedInput(trimmed)) {
+    if (trimmed.isEmpty || _isIncompleteInput(trimmed)) {
       _outcome = null;
       _alternativeConversions = const <ConversionSuccess>[];
       return;
@@ -444,8 +444,12 @@ final class ConverterViewModel extends ChangeNotifier {
     }
   }
 
-  bool _isIncompleteSignedInput(String trimmed) {
-    return allowsSignedInput && trimmed == '-';
+  bool _isIncompleteInput(String trimmed) {
+    if (trimmed == '.' || trimmed == ',') {
+      return true;
+    }
+    return allowsSignedInput &&
+        (trimmed == '-' || trimmed == '-.' || trimmed == '-,');
   }
 
   bool _startsWithNegativeSign(String input) {

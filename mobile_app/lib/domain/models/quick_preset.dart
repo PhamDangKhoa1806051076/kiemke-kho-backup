@@ -25,4 +25,7 @@ final class QuickPreset {
 
   @override
   int get hashCode => Object.hash(id, label, value, unit);
+
+  @override
+  String toString() => 'QuickPreset($label, $value ${unit.symbol})';
 }

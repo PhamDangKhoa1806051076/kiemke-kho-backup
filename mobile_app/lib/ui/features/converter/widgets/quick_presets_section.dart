@@ -10,6 +10,10 @@ class QuickPresetsSection extends StatelessWidget {
   });
 
   static const double _minTapTargetExtent = 48.0;
+  static const BoxConstraints _tapTargetConstraints = BoxConstraints(
+    minWidth: _minTapTargetExtent,
+    minHeight: _minTapTargetExtent,
+  );
 
   final List<QuickPreset> presets;
   final ValueChanged<QuickPreset> onPresetSelected;
@@ -40,10 +44,7 @@ class QuickPresetsSection extends StatelessWidget {
           children: presets
               .map(
                 (QuickPreset preset) => ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: _minTapTargetExtent,
-                    minHeight: _minTapTargetExtent,
-                  ),
+                  constraints: _tapTargetConstraints,
                   child: ActionChip(
                     materialTapTargetSize: MaterialTapTargetSize.padded,
                     label: Text(localizer.presetChipLabel(preset)),
