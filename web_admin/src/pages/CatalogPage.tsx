@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { Badge, BadgeTone } from '../components/Badge';
+import { useToast } from '../hooks/useToast';
 import { EXCEL_IMPORT_ERRORS, INITIAL_PRODUCTS } from '../data/mockData';
 import { BarcodeType, ProductItem } from '../types';
 
@@ -25,7 +26,7 @@ export const CatalogPage: React.FC = () => {
 
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const { toast, showToast } = useToast(3500);
 
   // Add SKU state
   const [newSku, setNewSku] = useState('');
@@ -35,11 +36,6 @@ export const CatalogPage: React.FC = () => {
   const [newUnit, setNewUnit] = useState('Chai');
   const [newQty, setNewQty] = useState('100');
   const [newLocation, setNewLocation] = useState('A1-01');
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3500);
-  };
 
   const filtered = useMemo(() => {
     return products.filter((p) => {

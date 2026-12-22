@@ -1,12 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:stocktaking_app/ui/core/theme/ql17m_theme.dart';
 import 'package:stocktaking_app/ui/features/stocktaking/models/stocktaking_models.dart';
+import 'package:stocktaking_app/ui/features/stocktaking/widgets/stocktaking_common.dart';
 
 class M03SessionsScreen extends StatefulWidget {
   const M03SessionsScreen({
     super.key,
     required this.isOnline,
     required this.pendingSyncCount,
+    required this.activeSessions,
+    required this.upcomingSessions,
+    required this.submittedSessions,
     required this.onToggleOnline,
     required this.onOpenScanner,
     required this.onOpenSyncQueue,
@@ -17,6 +21,9 @@ class M03SessionsScreen extends StatefulWidget {
 
   final bool isOnline;
   final int pendingSyncCount;
+  final List<StocktakingSession> activeSessions;
+  final List<StocktakingSession> upcomingSessions;
+  final List<StocktakingSession> submittedSessions;
   final VoidCallback onToggleOnline;
   final ValueChanged<StocktakingSession> onOpenScanner;
   final VoidCallback onOpenSyncQueue;
@@ -31,203 +38,83 @@ class M03SessionsScreen extends StatefulWidget {
 class _M03SessionsScreenState extends State<M03SessionsScreen> {
   SessionPhase _selectedPhase = SessionPhase.active;
 
+  List<StocktakingSession> get _visibleSessions => switch (_selectedPhase) {
+        SessionPhase.active => widget.activeSessions,
+        SessionPhase.upcoming => widget.upcomingSessions,
+        SessionPhase.submitted => widget.submittedSessions,
+      };
+
   @override
   Widget build(BuildContext context) {
-    final List<StocktakingSession> visibleSessions = kInitialSessions
-        .where((StocktakingSession s) => s.phase == _selectedPhase)
-        .toList();
+    final List<StocktakingSession> visibleSessions = _visibleSessions;
 
     return Scaffold(
       backgroundColor: Ql17mColors.background,
       body: Column(
         children: <Widget>[
-          // Teal Header
-          Container(
-            width: double.infinity,
-            color: Ql17mColors.primary,
-            padding: EdgeInsets.fromLTRB(
-              16,
-              MediaQuery.of(context).padding.top + 14,
-              16,
-              18,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: const BoxDecoration(
-                        color: Ql17mColors.primaryLight,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: const Text(
-                        'A',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: Ql17mColors.primary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            'Xin chào, Nguyễn Văn An',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Nhân viên kho · Kho Tân Bình',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Ql17mColors.primaryLight,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: widget.onOpenSyncQueue,
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: 0.16),
-                      ),
-                      icon: const Icon(
-                        Icons.notifications_none_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                GestureDetector(
-                  onTap: widget.onToggleOnline,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: widget.isOnline
-                          ? Colors.white
-                          : Ql17mColors.warningAmberBg,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Icon(
-                          widget.isOnline
-                              ? Icons.wifi_rounded
-                              : Icons.wifi_off_rounded,
-                          size: 14,
-                          color: widget.isOnline
-                              ? Ql17mColors.matchGreen
-                              : Ql17mColors.warningAmber,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            widget.isOnline
-                                ? 'Online · Đã đồng bộ lúc 10:42'
-                                : 'Offline · ${widget.pendingSyncCount} bản ghi chờ đồng bộ',
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: widget.isOnline
-                                  ? Ql17mColors.matchGreen
-                                  : Ql17mColors.warningAmber,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+          _SessionsHeader(
+            isOnline: widget.isOnline,
+            pendingSyncCount: widget.pendingSyncCount,
+            onToggleOnline: widget.onToggleOnline,
+            onOpenSyncQueue: widget.onOpenSyncQueue,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: Ql17mColors.border,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: <Widget>[
+                  _SegmentTab(
+                    label: 'Đang kiểm (${widget.activeSessions.length})',
+                    selected: _selectedPhase == SessionPhase.active,
+                    onTap: () {
+                      setState(() {
+                        _selectedPhase = SessionPhase.active;
+                      });
+                    },
                   ),
-                ),
-                const SizedBox(height: 14),
-                const Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: _HeaderKpiTile(value: '3', label: 'Được giao'),
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: _HeaderKpiTile(value: '2', label: 'Đang kiểm'),
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: _HeaderKpiTile(value: '5', label: 'Đã nộp'),
-                    ),
-                  ],
-                ),
-              ],
+                  _SegmentTab(
+                    label: 'Sắp tới (${widget.upcomingSessions.length})',
+                    selected: _selectedPhase == SessionPhase.upcoming,
+                    onTap: () {
+                      setState(() {
+                        _selectedPhase = SessionPhase.upcoming;
+                      });
+                    },
+                  ),
+                  _SegmentTab(
+                    label: 'Đã nộp',
+                    selected: _selectedPhase == SessionPhase.submitted,
+                    onTap: () {
+                      setState(() {
+                        _selectedPhase = SessionPhase.submitted;
+                      });
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
-
-          // Body
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              children: <Widget>[
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: Ql17mColors.border,
-                    borderRadius: BorderRadius.circular(12),
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              itemCount: visibleSessions.length,
+              itemBuilder: (BuildContext context, int index) {
+                final StocktakingSession session = visibleSessions[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: RepaintBoundary(
+                    child: _SessionCard(
+                      session: session,
+                      onContinueScan: () => widget.onOpenScanner(session),
+                    ),
                   ),
-                  child: Row(
-                    children: <Widget>[
-                      _SegmentTab(
-                        label: 'Đang kiểm (2)',
-                        selected: _selectedPhase == SessionPhase.active,
-                        onTap: () {
-                          setState(() {
-                            _selectedPhase = SessionPhase.active;
-                          });
-                        },
-                      ),
-                      _SegmentTab(
-                        label: 'Sắp tới (1)',
-                        selected: _selectedPhase == SessionPhase.upcoming,
-                        onTap: () {
-                          setState(() {
-                            _selectedPhase = SessionPhase.upcoming;
-                          });
-                        },
-                      ),
-                      _SegmentTab(
-                        label: 'Đã nộp',
-                        selected: _selectedPhase == SessionPhase.submitted,
-                        onTap: () {
-                          setState(() {
-                            _selectedPhase = SessionPhase.submitted;
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                for (final StocktakingSession session in visibleSessions) ...<Widget>[
-                  _SessionCard(
-                    session: session,
-                    onContinueScan: () => widget.onOpenScanner(session),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-              ],
+                );
+              },
             ),
           ),
         ],
@@ -237,7 +124,11 @@ class _M03SessionsScreenState extends State<M03SessionsScreen> {
         width: 68,
         height: 68,
         child: FloatingActionButton(
-          onPressed: () => widget.onOpenScanner(kInitialSessions.first),
+          onPressed: () {
+            if (widget.activeSessions.isNotEmpty) {
+              widget.onOpenScanner(widget.activeSessions.first);
+            }
+          },
           backgroundColor: Ql17mColors.primary,
           elevation: 4,
           shape: const CircleBorder(
@@ -351,6 +242,121 @@ class _M03SessionsScreenState extends State<M03SessionsScreen> {
   }
 }
 
+class _SessionsHeader extends StatelessWidget {
+  const _SessionsHeader({
+    required this.isOnline,
+    required this.pendingSyncCount,
+    required this.onToggleOnline,
+    required this.onOpenSyncQueue,
+  });
+
+  final bool isOnline;
+  final int pendingSyncCount;
+  final VoidCallback onToggleOnline;
+  final VoidCallback onOpenSyncQueue;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      color: Ql17mColors.primary,
+      padding: EdgeInsets.fromLTRB(
+        16,
+        MediaQuery.of(context).padding.top + 14,
+        16,
+        18,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: Ql17mColors.primaryLight,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: const Text(
+                  'A',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: Ql17mColors.primary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Xin chào, Nguyễn Văn An',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Nhân viên kho · Kho Tân Bình',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Ql17mColors.primaryLight,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: onOpenSyncQueue,
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.16),
+                ),
+                icon: const Icon(
+                  Icons.notifications_none_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          GestureDetector(
+            onTap: onToggleOnline,
+            child: StatusBadge(
+              icon: isOnline ? Icons.wifi_rounded : Icons.wifi_off_rounded,
+              label: isOnline
+                  ? 'Online · Đã đồng bộ lúc 10:42'
+                  : 'Offline · $pendingSyncCount bản ghi chờ đồng bộ',
+              foregroundColor:
+                  isOnline ? Ql17mColors.matchGreen : Ql17mColors.warningAmber,
+              backgroundColor:
+                  isOnline ? Colors.white : Ql17mColors.warningAmberBg,
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Row(
+            children: <Widget>[
+              Expanded(child: _HeaderKpiTile(value: '3', label: 'Được giao')),
+              SizedBox(width: 8),
+              Expanded(child: _HeaderKpiTile(value: '2', label: 'Đang kiểm')),
+              SizedBox(width: 8),
+              Expanded(child: _HeaderKpiTile(value: '5', label: 'Đã nộp')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _HeaderKpiTile extends StatelessWidget {
   const _HeaderKpiTile({required this.value, required this.label});
 
@@ -415,12 +421,12 @@ class _SegmentTab extends StatelessWidget {
           ),
           child: Text(
             label,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 13,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected
-                  ? Ql17mColors.primary
-                  : Ql17mColors.textSecondary,
+              color:
+                  selected ? Ql17mColors.primary : Ql17mColors.textSecondary,
             ),
           ),
         ),
@@ -465,35 +471,22 @@ class _SessionCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? Ql17mColors.surplusBlueBg
-                      : isUpcoming
-                          ? Ql17mColors.warningAmberBg
-                          : Ql17mColors.matchGreenBg,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  isActive
-                      ? 'Đang kiểm kê'
-                      : isUpcoming
-                          ? 'Sắp tới'
-                          : 'Đã nộp',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isActive
-                        ? Ql17mColors.surplusBlue
-                        : isUpcoming
-                            ? Ql17mColors.warningAmber
-                            : Ql17mColors.matchGreen,
-                  ),
-                ),
+              StatusBadge(
+                label: isActive
+                    ? 'Đang kiểm kê'
+                    : isUpcoming
+                        ? 'Sắp tới'
+                        : 'Đã nộp',
+                foregroundColor: isActive
+                    ? Ql17mColors.surplusBlue
+                    : isUpcoming
+                        ? Ql17mColors.warningAmber
+                        : Ql17mColors.matchGreen,
+                backgroundColor: isActive
+                    ? Ql17mColors.surplusBlueBg
+                    : isUpcoming
+                        ? Ql17mColors.warningAmberBg
+                        : Ql17mColors.matchGreenBg,
               ),
             ],
           ),
@@ -588,31 +581,11 @@ class _SessionCard extends StatelessWidget {
           ),
           if (isActive) ...<Widget>[
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
+            Ql17mPrimaryButton(
+              label: 'Tiếp tục quét',
+              leadingIcon: Icons.qr_code_scanner_rounded,
               height: 44,
-              child: FilledButton.icon(
-                onPressed: onContinueScan,
-                style: FilledButton.styleFrom(
-                  backgroundColor: Ql17mColors.primary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                icon: const Icon(
-                  Icons.qr_code_scanner_rounded,
-                  size: 18,
-                  color: Colors.white,
-                ),
-                label: const Text(
-                  'Tiếp tục quét',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
+              onPressed: onContinueScan,
             ),
           ],
         ],

@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { Badge, BadgeTone } from '../components/Badge';
+import { useToast } from '../hooks/useToast';
 import { INITIAL_RECONCILIATION } from '../data/mockData';
 import { DiscrepancyType, ReconciliationItem } from '../types';
 
@@ -32,7 +33,7 @@ export const ReconciliationPage: React.FC<ReconciliationPageProps> = ({
   const [sessionStatus, setSessionStatus] = useState<
     'Chờ duyệt' | 'Hoàn tất' | 'Trả về kiểm lại'
   >('Chờ duyệt');
-  const [toast, setToast] = useState<string | null>(null);
+  const { toast, showToast } = useToast(4000);
 
   // W06 Modal states
   const [reasonType, setReasonType] = useState(
@@ -83,11 +84,6 @@ export const ReconciliationPage: React.FC<ReconciliationPageProps> = ({
   };
 
   const canApprove = reasonText.trim().length >= 20 && confirmed;
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 4000);
-  };
 
   return (
     <div className="space-y-5">

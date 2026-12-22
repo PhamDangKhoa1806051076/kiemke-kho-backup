@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { Badge, BadgeTone } from '../components/Badge';
+import { useToast } from '../hooks/useToast';
 import { INITIAL_SHELVES, WAREHOUSE_ZONES } from '../data/mockData';
 import { ShelfItem, ShelfStatus } from '../types';
 
@@ -17,7 +18,7 @@ export const LocationsPage: React.FC = () => {
   const [shelves, setShelves] = useState<ShelfItem[]>(INITIAL_SHELVES);
   const [expandedZone, setExpandedZone] = useState<string>('A');
   const [selectedShelfId, setSelectedShelfId] = useState<string>('A2');
-  const [toast, setToast] = useState<string | null>(null);
+  const { toast, showToast } = useToast(3000);
 
   const selectedShelf =
     shelves.find((s) => s.id === selectedShelfId) ?? shelves[1];
@@ -46,11 +47,6 @@ export const LocationsPage: React.FC = () => {
       case 'Chưa kiểm':
         return 'slate';
     }
-  };
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3000);
   };
 
   const handleSaveShelf = (e: React.FormEvent) => {

@@ -17,6 +17,10 @@ class M02ChangePasswordScreen extends StatefulWidget {
 }
 
 class _M02ChangePasswordScreenState extends State<M02ChangePasswordScreen> {
+  static final RegExp _upperCaseRegex = RegExp('[A-Z]');
+  static final RegExp _lowerCaseRegex = RegExp('[a-z]');
+  static final RegExp _digitRegex = RegExp('[0-9]');
+
   final TextEditingController _currentCtrl = TextEditingController(
     text: '••••••••',
   );
@@ -43,8 +47,8 @@ class _M02ChangePasswordScreenState extends State<M02ChangePasswordScreen> {
     final String pwd = _newCtrl.text;
     final bool hasMinLength = pwd.length >= 8;
     final bool hasMixedCase =
-        pwd.contains(RegExp('[A-Z]')) && pwd.contains(RegExp('[a-z]'));
-    final bool hasDigit = pwd.contains(RegExp('[0-9]'));
+        pwd.contains(_upperCaseRegex) && pwd.contains(_lowerCaseRegex);
+    final bool hasDigit = pwd.contains(_digitRegex);
     final bool differsFromOld = pwd != _currentCtrl.text && pwd.isNotEmpty;
 
     return Scaffold(

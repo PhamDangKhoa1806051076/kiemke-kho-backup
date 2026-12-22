@@ -3,22 +3,29 @@ import 'package:stocktaking_app/ui/core/theme/ql17m_theme.dart';
 import 'package:stocktaking_app/ui/features/stocktaking/models/stocktaking_models.dart';
 import 'package:stocktaking_app/ui/features/stocktaking/views/m05_quantity_sheet.dart';
 import 'package:stocktaking_app/ui/features/stocktaking/views/m06_duplicate_dialog.dart';
+import 'package:stocktaking_app/ui/features/stocktaking/widgets/stocktaking_common.dart';
 
 class M04ScannerScreen extends StatefulWidget {
   const M04ScannerScreen({
     super.key,
     required this.session,
     required this.isOnline,
+    required this.lastQty,
     required this.onBack,
     required this.onOpenSyncQueue,
-    required this.onRecordSaved,
+    required this.onSingleScan,
+    required this.onAccumulate,
+    required this.onReplace,
   });
 
   final StocktakingSession session;
   final bool isOnline;
+  final int lastQty;
   final VoidCallback onBack;
   final VoidCallback onOpenSyncQueue;
-  final VoidCallback onRecordSaved;
+  final ValueChanged<int> onSingleScan;
+  final ValueChanged<int> onAccumulate;
+  final ValueChanged<int> onReplace;
 
   @override
   State<M04ScannerScreen> createState() => _M04ScannerScreenState();
@@ -26,7 +33,6 @@ class M04ScannerScreen extends StatefulWidget {
 
 class _M04ScannerScreenState extends State<M04ScannerScreen> {
   bool _flashOn = false;
-  int _lastQty = 24;
 
   Future<void> _openQuantitySheet({required bool triggerDuplicateDemo}) async {
     final int? qty = await showModalBottomSheet<int>(
@@ -44,27 +50,14 @@ class _M04ScannerScreenState extends State<M04ScannerScreen> {
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (_) => M06DuplicateDialog(
-          previousQty: _lastQty,
+          previousQty: widget.lastQty,
           newQty: qty,
-          onAccumulate: () {
-            setState(() {
-              _lastQty += qty;
-            });
-            widget.onRecordSaved();
-          },
-          onReplace: () {
-            setState(() {
-              _lastQty = qty;
-            });
-            widget.onRecordSaved();
-          },
+          onAccumulate: () => widget.onAccumulate(qty),
+          onReplace: () => widget.onReplace(qty),
         ),
       );
     } else {
-      setState(() {
-        _lastQty = qty;
-      });
-      widget.onRecordSaved();
+      widget.onSingleScan(qty);
     }
   }
 
@@ -75,7 +68,6 @@ class _M04ScannerScreenState extends State<M04ScannerScreen> {
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            // Top Bar
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
@@ -96,6 +88,7 @@ class _M04ScannerScreenState extends State<M04ScannerScreen> {
                       children: <Widget>[
                         Text(
                           '${widget.session.code.replaceFirst('2026-', '')} · Khu A',
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -105,6 +98,7 @@ class _M04ScannerScreenState extends State<M04ScannerScreen> {
                         const SizedBox(height: 2),
                         Text(
                           'Kệ A2 · Đã quét ${widget.session.scannedCount}/${widget.session.totalCount}',
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 12,
                             color: Color(0xFFCBD5E1),
@@ -133,89 +127,22 @@ class _M04ScannerScreenState extends State<M04ScannerScreen> {
                 ],
               ),
             ),
-
-            // Status Pill
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: BoxDecoration(
-                color: widget.isOnline
-                    ? Ql17mColors.primary.withValues(alpha: 0.35)
-                    : Ql17mColors.warningAmber.withValues(alpha: 0.25),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: widget.isOnline
-                      ? Ql17mColors.primaryLight.withValues(alpha: 0.4)
-                      : Ql17mColors.warningAmber,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Icon(
-                    widget.isOnline
-                        ? Icons.wifi_rounded
-                        : Icons.wifi_off_rounded,
-                    size: 13,
-                    color: widget.isOnline
-                        ? Ql17mColors.primaryLight
-                        : Ql17mColors.warningAmberBg,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    widget.isOnline ? 'Online' : 'Offline · Lưu SQLite',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
+            StatusBadge(
+              icon: widget.isOnline ? Icons.wifi_rounded : Icons.wifi_off_rounded,
+              label: widget.isOnline ? 'Online' : 'Offline · Lưu SQLite',
+              foregroundColor: Colors.white,
+              backgroundColor: widget.isOnline
+                  ? Ql17mColors.primary.withValues(alpha: 0.35)
+                  : Ql17mColors.warningAmber.withValues(alpha: 0.25),
+              borderColor: widget.isOnline
+                  ? Ql17mColors.primaryLight.withValues(alpha: 0.4)
+                  : Ql17mColors.warningAmber,
             ),
-
             const Spacer(),
-
-            // Viewfinder
-            GestureDetector(
-              onTap: () => _openQuantitySheet(triggerDuplicateDemo: false),
-              child: Container(
-                width: 280,
-                height: 180,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: const Color(0xFF2DD4BF),
-                    width: 3,
-                  ),
-                  color: Colors.white.withValues(alpha: 0.05),
-                ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: <Widget>[
-                    // Simulated Barcode Bars
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <int>[4, 2, 6, 2, 3, 2, 3, 5, 3, 2, 2, 4]
-                          .map(
-                            (int w) => Container(
-                              width: w.toDouble(),
-                              height: 76,
-                              margin: const EdgeInsets.symmetric(
-                                horizontal: 3,
-                              ),
-                              color: Colors.white.withValues(alpha: 0.72),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                    // Red Laser Scan Line
-                    Container(
-                      width: 248,
-                      height: 2,
-                      color: Ql17mColors.deficitRed,
-                    ),
-                  ],
-                ),
+            RepaintBoundary(
+              child: GestureDetector(
+                onTap: () => _openQuantitySheet(triggerDuplicateDemo: false),
+                child: const _ViewfinderFrame(),
               ),
             ),
             const SizedBox(height: 18),
@@ -228,10 +155,7 @@ class _M04ScannerScreenState extends State<M04ScannerScreen> {
                 color: Color(0xFFCBD5E1),
               ),
             ),
-
             const Spacer(),
-
-            // Recent Scanned Card
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Container(
@@ -262,6 +186,7 @@ class _M04ScannerScreenState extends State<M04ScannerScreen> {
                         children: <Widget>[
                           const Text(
                             'Vừa quét: Nước suối Aqua 500ml',
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -270,7 +195,8 @@ class _M04ScannerScreenState extends State<M04ScannerScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'NU-AQ500 · SL $_lastQty · Kệ A2-03 · 10:42',
+                            'NU-AQ500 · SL ${widget.lastQty} · Kệ A2-03 · 10:42',
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 12,
                               color: Ql17mColors.textSecondary,
@@ -294,10 +220,7 @@ class _M04ScannerScreenState extends State<M04ScannerScreen> {
                 ),
               ),
             ),
-
             const SizedBox(height: 16),
-
-            // Thumb-zone Bottom Controls
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
               child: Row(
@@ -362,6 +285,50 @@ class _M04ScannerScreenState extends State<M04ScannerScreen> {
   }
 }
 
+class _ViewfinderFrame extends StatelessWidget {
+  const _ViewfinderFrame();
+
+  static const List<double> _barWidths = <double>[
+    4, 2, 6, 2, 3, 2, 3, 5, 3, 2, 2, 4,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 280,
+      height: 180,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF2DD4BF), width: 3),
+        color: Colors.white.withValues(alpha: 0.05),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: _barWidths
+                .map(
+                  (double w) => Container(
+                    width: w,
+                    height: 76,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    color: Colors.white.withValues(alpha: 0.72),
+                  ),
+                )
+                .toList(growable: false),
+          ),
+          Container(
+            width: 248,
+            height: 2,
+            color: Ql17mColors.deficitRed,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ScannerActionCircle extends StatelessWidget {
   const _ScannerActionCircle({
     required this.icon,
@@ -391,6 +358,8 @@ class _ScannerActionCircle extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12, color: Colors.white),
           ),
         ],

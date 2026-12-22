@@ -25,16 +25,16 @@ interface BadgeProps {
   className?: string;
 }
 
-export const Badge: React.FC<BadgeProps> = ({
-  tone = 'slate',
-  children,
-  className = '',
-}) => {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${TONE_MAP[tone]} ${className}`}
-    >
-      {children}
-    </span>
-  );
-};
+export const Badge: React.FC<BadgeProps> = React.memo(
+  ({ tone = 'slate', children, className = '' }) => {
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${TONE_MAP[tone]} ${className}`}
+      >
+        {children}
+      </span>
+    );
+  },
+);
+
+Badge.displayName = 'Badge';

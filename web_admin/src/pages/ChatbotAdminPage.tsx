@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { Badge, BadgeTone } from '../components/Badge';
+import { useToast } from '../hooks/useToast';
 import { CHATBOT_LOGS, RAG_DOCUMENTS } from '../data/mockData';
 
 interface ChatbotAdminPageProps {
@@ -24,7 +25,7 @@ export const ChatbotAdminPage: React.FC<ChatbotAdminPageProps> = ({
 }) => {
   const [autoShutoff, setAutoShutoff] = useState(true);
   const [testRunning, setTestRunning] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const { toast, showToast } = useToast(3500);
   const [widgetInput, setWidgetInput] = useState('');
   const [widgetMessages, setWidgetMessages] = useState<
     { from: 'user' | 'bot'; text: string }[]
@@ -35,11 +36,6 @@ export const ChatbotAdminPage: React.FC<ChatbotAdminPageProps> = ({
       text: 'Mình không thể chỉnh sửa tồn kho. Mọi điều chỉnh phải đi qua luồng “Duyệt điều chỉnh” trên Web.',
     },
   ]);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3500);
-  };
 
   const handleRunTestSuite = () => {
     setTestRunning(true);

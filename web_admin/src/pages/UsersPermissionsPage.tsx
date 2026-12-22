@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, History, MoreHorizontal, Plus, Search, X } from 'lucide-react';
 import { Badge, BadgeTone } from '../components/Badge';
+import { useToast } from '../hooks/useToast';
 import { INITIAL_PERMISSIONS, INITIAL_USERS } from '../data/mockData';
 import { PermissionRow, UserAccount, UserRole, UserStatus, WebScreenId } from '../types';
 
@@ -18,7 +19,7 @@ export const UsersPermissionsPage: React.FC<UsersPermissionsPageProps> = ({
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [search, setSearch] = useState('');
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const { toast, showToast } = useToast(3500);
 
   // Add user form state
   const [newName, setNewName] = useState('');
@@ -82,8 +83,7 @@ export const UsersPermissionsPage: React.FC<UsersPermissionsPageProps> = ({
   };
 
   const handleSavePermissions = () => {
-    setToast('Đã lưu thay đổi phân quyền & ghi vào nhật ký thao tác.');
-    setTimeout(() => setToast(null), 3500);
+    showToast('Đã lưu thay đổi phân quyền & ghi vào nhật ký thao tác.');
   };
 
   const handleCreateUser = (e: React.FormEvent) => {
@@ -105,8 +105,7 @@ export const UsersPermissionsPage: React.FC<UsersPermissionsPageProps> = ({
     setNewName('');
     setNewUsername('');
     setAddModalOpen(false);
-    setToast(`Đã tạo tài khoản ${created.username} (Chờ kích hoạt).`);
-    setTimeout(() => setToast(null), 3500);
+    showToast(`Đã tạo tài khoản ${created.username} (Chờ kích hoạt).`);
   };
 
   return (
