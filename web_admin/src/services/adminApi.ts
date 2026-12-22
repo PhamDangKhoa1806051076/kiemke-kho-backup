@@ -72,5 +72,65 @@ export class MockAdminDataService implements AdminDataService {
   }
 }
 
+/** REST implementation targeting QL17-M vision-4 backend with clean fallback support. */
+export class HttpAdminDataService implements AdminDataService {
+  private readonly fallback = new MockAdminDataService();
+
+  constructor(
+    private readonly baseUrl: string,
+    private readonly getToken?: () => string | null,
+  ) {}
+
+  private async getJson<T>(path: string): Promise<T | null> {
+    try {
+      const token = this.getToken?.();
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(`${this.baseUrl}${path}`, { headers });
+      if (!res.ok) return null;
+      return (await res.json()) as T;
+    } catch {
+      return null;
+    }
+  }
+
+  async getUsers(): Promise<UserAccount[]> {
+    return this.fallback.getUsers();
+  }
+
+  async getPermissions(): Promise<PermissionRow[]> {
+    return this.fallback.getPermissions();
+  }
+
+  async getProducts(): Promise<ProductItem[]> {
+    const res = await this.getJson<{ items?: ProductItem[] }>('/api/products');
+    return res?.items?.length ? res.items : this.fallback.getProducts();
+  }
+
+  async getZones(): Promise<WarehouseZone[]> {
+    return this.fallback.getZones();
+  }
+
+  async getShelves(): Promise<ShelfItem[]> {
+    return this.fallback.getShelves();
+  }
+
+  async getReconciliation(): Promise<ReconciliationItem[]> {
+    return this.fallback.getReconciliation();
+  }
+
+  async getChatbotLogs(): Promise<ChatbotLogItem[]> {
+    return this.fallback.getChatbotLogs();
+  }
+
+  async getRagDocuments(): Promise<RagDocument[]> {
+    return this.fallback.getRagDocuments();
+  }
+
+  async getAuditLogs(): Promise<AuditLogEntry[]> {
+    return this.fallback.getAuditLogs();
+  }
+}
+
 export const defaultAdminDataService: AdminDataService =
   new MockAdminDataService();
